@@ -1,13 +1,13 @@
 /* ==========================================================================
-   CalculateAnything Navigation Drawer & Page Switcher
+   CalculateAnything Navigation Drawer & Unified Page Switcher
    ========================================================================== */
 
 (function () {
   'use strict';
 
   const PAGES = Object.freeze({
-    calculator: { id: 'calculator', panelId: 'page-calculator', label: 'เครื่องคิดเลข' },
-    graph:      { id: 'graph',      panelId: 'page-graph',      label: 'เขียนกราฟ (Desmos)' }
+    calculator: Object.freeze({ id: 'calculator', panelId: 'page-calculator' }),
+    graph:      Object.freeze({ id: 'graph',      panelId: 'page-graph' })
   });
 
   const SWIPE_EDGE_PX = 28;
@@ -15,11 +15,8 @@
 
   const state = {
     activePage: 'calculator',
-    navOpen: false,
-    graphLoaded: false
+    navOpen: false
   };
-
-  let reloadRafId = 0;
 
   const els = {
     slideTab: document.getElementById('nav-slide-tab'),
@@ -27,10 +24,8 @@
     drawerPanel: document.querySelector('#nav-drawer .nav-drawer-panel'),
     drawerBackdrop: document.querySelector('#nav-drawer .nav-drawer-backdrop'),
     btnCloseNav: document.getElementById('btn-close-nav'),
-    navButtons: Array.from(document.querySelectorAll('#nav-drawer [data-page]')),
-    desmosFrame: document.getElementById('desmos-frame'),
-    graphLoading: document.getElementById('graph-loading'),
-    btnReloadGraph: document.getElementById('btn-reload-graph')
+    drawerButtons: Array.from(document.querySelectorAll('#nav-drawer [data-page]')),
+    navbarButtons: Array.from(document.querySelectorAll('[data-nav-page]'))
   };
 
   const panels = {};
@@ -48,17 +43,9 @@
     }
   }
 
-  function syncPageUI() {
-    Object.keys(PAGES).forEach((pageId) => {
-      const panel = panels[pageId];
-      if (!panel) return;
-      const isActive = pageId === state.activePage;
-      panel.hidden = !isActive;
-      panel.classList.toggle('active', isActive);
-    });
-
-    els.navButtons.forEach((btn) => {
-      const isActive = btn.dataset.page === state.activePage;
+  function syncButtonGroup(buttons, dataKey) {
+    buttons.forEach((btn) => {
+      const isActive = btn.dataset[dataKey] === state.activePage;
       btn.classList.toggle('active', isActive);
       if (isActive) {
         btn.setAttribute('aria-current', 'page');
@@ -68,13 +55,17 @@
     });
   }
 
-  function ensureGraphLoaded() {
-    if (state.graphLoaded || !els.desmosFrame) return;
-    const targetUrl = els.desmosFrame.dataset.src;
-    if (!targetUrl) return;
-    state.graphLoaded = true;
-    if (els.graphLoading) els.graphLoading.hidden = false;
-    els.desmosFrame.src = targetUrl;
+  function syncPageUI() {
+    Object.keys(PAGES).forEach((pageId) => {
+      const panel = panels[pageId];
+      if (!panel) return;
+      const isActive = pageId === state.activePage;
+      panel.hidden = !isActive;
+      panel.classList.toggle('active', isActive);
+    });
+
+    syncButtonGroup(els.drawerButtons, 'page');
+    syncButtonGroup(els.navbarButtons, 'navPage');
   }
 
   function openNav() {
@@ -100,8 +91,8 @@
     state.activePage = pageId;
     syncPageUI();
 
-    if (pageId === 'graph') {
-      ensureGraphLoaded();
+    if (pageId === 'graph' && window.DesmosStudio) {
+      window.DesmosStudio.ensureMounted();
     }
 
     closeNav();
@@ -110,26 +101,6 @@
       window.dispatchEvent(new CustomEvent('app:pagechange', { detail: { page: pageId } }));
     }
     return true;
-  }
-
-  function reloadGraph() {
-    if (!els.desmosFrame) return;
-    const targetUrl = els.desmosFrame.dataset.src;
-    if (!targetUrl) return;
-
-    state.graphLoaded = true;
-    if (els.graphLoading) els.graphLoading.hidden = false;
-
-    if (reloadRafId) {
-      cancelAnimationFrame(reloadRafId);
-      reloadRafId = 0;
-    }
-
-    els.desmosFrame.src = 'about:blank';
-    reloadRafId = requestAnimationFrame(() => {
-      reloadRafId = 0;
-      els.desmosFrame.src = targetUrl;
-    });
   }
 
   function bindEvents() {
@@ -145,23 +116,17 @@
       els.btnCloseNav.addEventListener('click', closeNav);
     }
 
-    els.navButtons.forEach((btn) => {
+    els.drawerButtons.forEach((btn) => {
       btn.addEventListener('click', () => {
         switchPage(btn.dataset.page);
       });
     });
 
-    if (els.btnReloadGraph) {
-      els.btnReloadGraph.addEventListener('click', reloadGraph);
-    }
-
-    if (els.desmosFrame) {
-      els.desmosFrame.addEventListener('load', () => {
-        const currentSrc = els.desmosFrame.getAttribute('src');
-        if (!currentSrc || currentSrc === 'about:blank') return;
-        if (els.graphLoading) els.graphLoading.hidden = true;
+    els.navbarButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        switchPage(btn.dataset.navPage);
       });
-    }
+    });
 
     window.addEventListener('keydown', (e) => {
       if (e.key === 'Escape' && state.navOpen) {
@@ -222,8 +187,7 @@
     openNav,
     closeNav,
     toggleNav,
-    switchPage,
-    reloadGraph
+    switchPage
   });
 
   syncNavUI();

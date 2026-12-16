@@ -21,6 +21,8 @@
     formatComplex
   } = window.CalcEngine;
 
+  const t = (key, fb) => (window.AppPrefs ? window.AppPrefs.t(key, fb) : fb);
+
   /* ================= STATE ================= */
   const STORAGE_KEY = 'calculate_anything_state_v1';
 
@@ -584,13 +586,14 @@
   function openModeMenu() {
     openMenu({
       id: 'MODE',
-      title: 'MODE (โหมดการคำนวณ)',
-      hint: 'กด 1-3 / AC ออก',
+      rebuild: openModeMenu,
+      title: t('menu.mode.title', 'MODE (โหมดการคำนวณ)'),
+      hint: t('menu.mode.hint', 'กด 1-4 / AC ออก'),
       items: [
-        { key: '1', label: '1: COMP (ทั่วไป)', action: () => setMode('COMP') },
-        { key: '2', label: '2: CMPLX (เชิงซ้อน)', action: () => setMode('CMPLX') },
-        { key: '3', label: '3: BASE-N (เลขฐาน)', action: () => setMode('BASE') },
-        { key: '4', label: '4: ELEC (สูตรไฟฟ้า)', action: () => openElecMenu() }
+        { key: '1', label: t('menu.mode.comp', '1: COMP (ทั่วไป)'), action: () => setMode('COMP') },
+        { key: '2', label: t('menu.mode.cmplx', '2: CMPLX (เชิงซ้อน)'), action: () => setMode('CMPLX') },
+        { key: '3', label: t('menu.mode.base', '3: BASE-N (เลขฐาน)'), action: () => setMode('BASE') },
+        { key: '4', label: t('menu.mode.elec', '4: ELEC (สูตรไฟฟ้า)'), action: () => openElecMenu() }
       ]
     });
   }
@@ -598,8 +601,9 @@
   function openSetupMenu() {
     openMenu({
       id: 'SETUP',
-      title: 'SETUP (ตั้งค่า)',
-      hint: 'กด 1-8 / AC ออก',
+      rebuild: openSetupMenu,
+      title: t('menu.setup.title', 'SETUP (ตั้งค่า)'),
+      hint: t('menu.setup.hint', 'กด 1-8 / AC ออก'),
       items: [
         { key: '1', label: `1: Deg ${state.angleUnit === 'DEG' ? '✓' : ''}`, action: () => setAngleUnit('DEG') },
         { key: '2', label: `2: Rad ${state.angleUnit === 'RAD' ? '✓' : ''}`, action: () => setAngleUnit('RAD') },
@@ -607,25 +611,27 @@
         { key: '4', label: `4: Fix ${state.formatMode === 'FIX' ? `(${state.formatDigits})` : ''}`, action: () => openDigitsMenu('FIX') },
         { key: '5', label: `5: Sci ${state.formatMode === 'SCI' ? `(${state.formatDigits})` : ''}`, action: () => openDigitsMenu('SCI') },
         { key: '6', label: `6: Norm ${state.formatMode === 'NORM' ? '✓' : ''}`, action: () => setNumberFormat('NORM', 3) },
-        { key: '7', label: `7: ${state.mixedFrac ? 'a b/c' : 'd/c'} เศษส่วน`, action: () => { state.mixedFrac = !state.mixedFrac; saveSettings(); closeMenu(); } },
-        { key: '8', label: `8: เสียงปุ่ม ${state.soundOn ? 'ON' : 'OFF'}`, action: () => { state.soundOn = !state.soundOn; saveSettings(); closeMenu(); } }
+        { key: '7', label: `7: ${state.mixedFrac ? 'a b/c' : 'd/c'} ${t('menu.setup.fracSuffix', 'เศษส่วน')}`, action: () => { state.mixedFrac = !state.mixedFrac; saveSettings(); closeMenu(); } },
+        { key: '8', label: `8: ${t('menu.setup.soundPrefix', 'เสียงปุ่ม')} ${state.soundOn ? 'ON' : 'OFF'}`, action: () => { state.soundOn = !state.soundOn; saveSettings(); closeMenu(); } }
       ]
     });
   }
 
   function openDigitsMenu(fmtMode) {
+    const unit = t('menu.digits.unit', 'ตำแหน่ง');
     const items = [];
     for (let d = 0; d <= 9; d++) {
       items.push({
         key: String(d),
-        label: `${d}: ${d} ตำแหน่ง`,
+        label: `${d}: ${d} ${unit}`,
         action: () => setNumberFormat(fmtMode, d)
       });
     }
     openMenu({
       id: 'DIGITS',
+      rebuild: () => openDigitsMenu(fmtMode),
       title: `${fmtMode} 0~9?`,
-      hint: 'เลือก 0-9',
+      hint: t('menu.digits.hint', 'เลือก 0-9'),
       items
     });
   }
@@ -633,8 +639,9 @@
   function openConstMenu() {
     openMenu({
       id: 'CONST',
-      title: 'CONST (ค่าคงที่ฟิสิกส์/ไฟฟ้า)',
-      hint: 'แตะหรือกดเลข',
+      rebuild: openConstMenu,
+      title: t('menu.const.title', 'CONST (ค่าคงที่ฟิสิกส์/ไฟฟ้า)'),
+      hint: t('menu.const.hint', 'แตะหรือกดเลข'),
       items: CONSTANTS.map((c, idx) => ({
         key: String((idx + 1) % 10),
         label: `${(idx + 1) % 10}:${c.id} ${c.unit}`,
@@ -650,8 +657,9 @@
   function openConvMenu() {
     openMenu({
       id: 'CONV',
-      title: 'CONV (แปลงหน่วยจากผลลัพธ์)',
-      hint: 'แปลง Ans ปัจจุบัน',
+      rebuild: openConvMenu,
+      title: t('menu.conv.title', 'CONV (แปลงหน่วยจากผลลัพธ์)'),
+      hint: t('menu.conv.hint', 'แปลง Ans ปัจจุบัน'),
       items: CONVERSIONS.map((cv, idx) => ({
         key: String((idx + 1) % 10),
         label: `${(idx + 1) % 10}:${cv.label}`,
@@ -690,15 +698,16 @@
   function openCmplxMenu() {
     openMenu({
       id: 'CMPLX',
-      title: 'CMPLX (จำนวนเชิงซ้อน/เฟสเซอร์)',
-      hint: 'กด 1-6',
+      rebuild: openCmplxMenu,
+      title: t('menu.cmplx.title', 'CMPLX (จำนวนเชิงซ้อน/เฟสเซอร์)'),
+      hint: t('menu.cmplx.hint', 'กด 1-6'),
       items: [
-        { key: '1', label: '1: arg( มุมเฟส', action: () => { ensureCmplxMode(); closeMenu(); insertText('arg(', false); } },
-        { key: '2', label: '2: Conjg( สังยุค', action: () => { ensureCmplxMode(); closeMenu(); insertText('Conjg(', false); } },
-        { key: '3', label: '3: ▸r∠θ (Polar)', action: () => { ensureCmplxMode(); state.cmplxPolar = true; state.displayFormat = 'POLAR'; closeMenu(); formatCurrentValue(); render(); } },
-        { key: '4', label: '4: ▸a+bi (Rect)', action: () => { ensureCmplxMode(); state.cmplxPolar = false; state.displayFormat = 'RECT'; closeMenu(); formatCurrentValue(); render(); } },
-        { key: '5', label: '5: ReP( ส่วนจริง', action: () => { ensureCmplxMode(); closeMenu(); insertText('ReP(', false); } },
-        { key: '6', label: '6: ImP( ส่วนจินตภาพ', action: () => { ensureCmplxMode(); closeMenu(); insertText('ImP(', false); } }
+        { key: '1', label: t('menu.cmplx.arg', '1: arg( มุมเฟส'), action: () => { ensureCmplxMode(); closeMenu(); insertText('arg(', false); } },
+        { key: '2', label: t('menu.cmplx.conjg', '2: Conjg( สังยุค'), action: () => { ensureCmplxMode(); closeMenu(); insertText('Conjg(', false); } },
+        { key: '3', label: t('menu.cmplx.polar', '3: ▸r∠θ (Polar)'), action: () => { ensureCmplxMode(); state.cmplxPolar = true; state.displayFormat = 'POLAR'; closeMenu(); formatCurrentValue(); render(); } },
+        { key: '4', label: t('menu.cmplx.rect', '4: ▸a+bi (Rect)'), action: () => { ensureCmplxMode(); state.cmplxPolar = false; state.displayFormat = 'RECT'; closeMenu(); formatCurrentValue(); render(); } },
+        { key: '5', label: t('menu.cmplx.rep', '5: ReP( ส่วนจริง'), action: () => { ensureCmplxMode(); closeMenu(); insertText('ReP(', false); } },
+        { key: '6', label: t('menu.cmplx.imp', '6: ImP( ส่วนจินตภาพ'), action: () => { ensureCmplxMode(); closeMenu(); insertText('ImP(', false); } }
       ]
     });
   }
@@ -706,15 +715,16 @@
   function openBaseMenu() {
     openMenu({
       id: 'BASE',
-      title: 'BASE-N (ลอจิกและเลขฐาน)',
-      hint: 'กด 1-6',
+      rebuild: openBaseMenu,
+      title: t('menu.base.title', 'BASE-N (ลอจิกและเลขฐาน)'),
+      hint: t('menu.base.hint', 'กด 1-6'),
       items: [
         { key: '1', label: '1: and', action: () => { setMode('BASE', true); closeMenu(); insertText(' and ', true); } },
         { key: '2', label: '2: or', action: () => { setMode('BASE', true); closeMenu(); insertText(' or ', true); } },
         { key: '3', label: '3: xor', action: () => { setMode('BASE', true); closeMenu(); insertText(' xor ', true); } },
         { key: '4', label: '4: not(', action: () => { setMode('BASE', true); closeMenu(); insertText('not(', false); } },
         { key: '5', label: '5: neg(', action: () => { setMode('BASE', true); closeMenu(); insertText('neg(', false); } },
-        { key: '6', label: '6: สลับ DEC/HEX', action: () => { setMode('BASE', true); switchBase(state.base === 'HEX' ? 'DEC' : 'HEX'); closeMenu(); } }
+        { key: '6', label: t('menu.base.toggle', '6: สลับ DEC/HEX'), action: () => { setMode('BASE', true); switchBase(state.base === 'HEX' ? 'DEC' : 'HEX'); closeMenu(); } }
       ]
     });
   }
@@ -722,10 +732,11 @@
   function openElecMenu() {
     openMenu({
       id: 'ELEC',
-      title: 'ELEC (ฟังก์ชันวิศวกรรมไฟฟ้า)',
-      hint: 'กด 1-6',
+      rebuild: openElecMenu,
+      title: t('menu.elec.title', 'ELEC (ฟังก์ชันวิศวกรรมไฟฟ้า)'),
+      hint: t('menu.elec.hint', 'กด 1-6'),
       items: [
-        { key: '1', label: '1: R₁∥R₂ (ขนาน)', action: () => { closeMenu(); insertText('∥', true); } },
+        { key: '1', label: t('menu.elec.parallel', '1: R₁∥R₂ (ขนาน)'), action: () => { closeMenu(); insertText('∥', true); } },
         { key: '2', label: '2: XL(f,L) (Ω)', action: () => { closeMenu(); insertText('XL(', false); } },
         { key: '3', label: '3: XC(f,C) (Ω)', action: () => { closeMenu(); insertText('XC(', false); } },
         { key: '4', label: '4: f0(L,C) (Hz)', action: () => { closeMenu(); insertText('f0(', false); } },
@@ -738,12 +749,13 @@
   function openClrMenu() {
     openMenu({
       id: 'CLR',
-      title: 'CLR (ล้างหน่วยความจำ)',
-      hint: 'กด 1-3',
+      rebuild: openClrMenu,
+      title: t('menu.clr.title', 'CLR (ล้างหน่วยความจำ)'),
+      hint: t('menu.clr.hint', 'กด 1-3'),
       items: [
         {
           key: '1',
-          label: '1: Setup (ตั้งค่า)',
+          label: t('menu.clr.setup', '1: Setup (ตั้งค่า)'),
           action: () => {
             state.angleUnit = 'DEG';
             state.formatMode = 'NORM';
@@ -756,7 +768,7 @@
         },
         {
           key: '2',
-          label: '2: Memory (ตัวแปร)',
+          label: t('menu.clr.memory', '2: Memory (ตัวแปร)'),
           action: () => {
             Object.keys(state.vars).forEach((k) => { state.vars[k] = Complex.fromReal(0); });
             closeMenu();
@@ -766,7 +778,7 @@
         },
         {
           key: '3',
-          label: '3: All (รีเซ็ตทั้งหมด)',
+          label: t('menu.clr.all', '3: All (รีเซ็ตทั้งหมด)'),
           action: () => resetCalculator()
         }
       ]
@@ -1294,7 +1306,10 @@
   function renderHistoryDrawer() {
     els.historyList.innerHTML = '';
     if (state.history.length === 0) {
-      els.historyList.innerHTML = '<p class="drawer-empty">ยังไม่มีประวัติการคำนวณ</p>';
+      const empty = document.createElement('p');
+      empty.className = 'drawer-empty';
+      empty.textContent = t('history.empty', 'ยังไม่มีประวัติการคำนวณ');
+      els.historyList.appendChild(empty);
       return;
     }
     state.history.forEach((item) => {
@@ -1390,6 +1405,13 @@
 
     document.querySelectorAll('[data-close]').forEach((el) => {
       el.addEventListener('click', closeDrawers);
+    });
+
+    window.addEventListener('app:langchange', () => {
+      renderHistoryDrawer();
+      if (state.activeMenu && typeof state.activeMenu.rebuild === 'function') {
+        state.activeMenu.rebuild();
+      }
     });
 
     // Physical keyboard support (Desktop)
