@@ -1803,6 +1803,13 @@ body {
   transition: border-color 0.14s ease, box-shadow 0.14s ease;
 }
 
+.health-select {
+  height: auto;
+  min-height: 40px;
+  padding: 8px 11px;
+  line-height: 1.35;
+}
+
 .health-input:focus,
 .health-select:focus {
   border-color: var(--health-input-focus);
