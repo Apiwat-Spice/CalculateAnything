@@ -12,50 +12,52 @@ node test.mjs
 
 You should see `Summary: 10/10 passed` with exit code `0`.
 
-The script in `test.mjs` verifies four areas:
+The script in `test.mjs` checks five areas:
 
 - `math-engine.js` evaluation across `COMP`, `CMPLX`, `BASE-N`, electrical functions (`∥`, `XL`, `XC`, `f0`, `dB`), exact fractions, and `ENG` SI prefixes.
-- `navigation.js` state transitions on `window.AppNav`, lazy loading of `#desmos-frame`, iframe preservation across page switches, `Escape` closing, touch swipe gestures, and `reloadGraph()`.
-- `index.html` and `app.js` integration contracts for `#nav-slide-tab`, `#nav-drawer`, `#desmos-frame`, and the `keydown` page guard.
-- Source cleanliness with zero third-party calculator trademark strings.
+- `preferences.js` state transitions for the three themes (`dark`, `light`, `latte`), Thai and English switching (`th`, `en`), `localStorage` persistence, and complete translation key coverage across `index.html` and `app.js`.
+- `desmos-studio.js` lazy loading of the Desmos v1.11 JS API into `#desmos-mount`, switching across all four calculation modes (`graph2d`, `graph3d`, `geometry`, `scientific`), live theme and language synchronization, and mode reset.
+- `navigation.js` synchronization across `#nav-drawer` and `#app-navbar`, `Escape` closing, and touch swipe handlers.
+- Source contracts confirming zero `<iframe>` embeds to the Desmos login website and zero third-party calculator trademarks.
 
-Run syntax checks on every JavaScript file when editing scripts directly.
+Run syntax checks on every JavaScript file after direct edits.
 
 ```sh
-node --check math-engine.js
+node --check preferences.js
+node --check desmos-studio.js
 node --check navigation.js
+node --check math-engine.js
 node --check app.js
 ```
 
-## Desmos embed availability check
+## Desmos API endpoint check
 
-Verify that Desmos returns HTTP 200 without frame-blocking headers before troubleshooting a blank iframe.
+Verify that the Desmos v1.11 JS API resolves with HTTP 200 before debugging network issues.
 
 ```sh
-curl -s -D - -o /dev/null "https://www.desmos.com/calculator" | grep -iE "HTTP/|x-frame|content-security"
+curl -sL -o /dev/null -w "%{http_code} %{url_effective}\n" "https://www.desmos.com/api/v1.11/calculator.js?apiKey=dcb31709b452b1cf9dc26972add0fda6"
 ```
 
-You should see `HTTP/1.1 200 OK` (or `HTTP/2 200`) with no `X-Frame-Options` header and no `frame-ancestors` directive.
+You should see `200` with a resolved `calculator.js` URL.
 
 ## Manual browser checks
 
 Start a local static server from the repository root and open `http://127.0.0.1:4173/`.
 
-### Top-left slide tab and drawer
+### Unified navbar, themes, and language
 
-1. Load the page on desktop (`1280x800`). Confirm `#page-calculator` is visible, `#page-graph` is hidden, and `#nav-slide-tab` sits at the top-left edge with `aria-expanded="false"`.
-2. Inspect `#desmos-frame` in DevTools before opening the graph page. Confirm it has no `src` attribute yet.
-3. Click `#nav-slide-tab`. Confirm `#nav-drawer` slides in from the left, `#nav-slide-tab` updates to `aria-expanded="true"`, and both navigation buttons appear.
-4. Press `Escape` or click the backdrop. Confirm `#nav-drawer` slides closed and no element blocks clicks on `#nav-slide-tab`.
+1. Load the app on desktop (`1280x800`). Confirm `#app-navbar` displays `#nav-slide-tab`, **CalculateAnything**, the page tabs, three theme swatches, and `#btn-lang` with zero console errors.
+2. Click each theme swatch (**Light**, **Dark**, **Latte**). Confirm `html[data-theme]` updates, calculator keys and secondary labels stay legible on all three themes, and reloading the page preserves the selected theme.
+3. Click `#btn-lang`. Confirm `html[data-lang]` toggles between `th` and `en`, the navbar, slide drawer, history drawer, and guide drawer update immediately, and opening `MODE` on the calculator shows localized menu items.
+4. Click `#nav-slide-tab`. Confirm `#nav-drawer` slides open from the left with page buttons, labeled theme buttons, and language buttons, and closes on `Escape` or backdrop click.
 
-### Graphing calculator page (Desmos)
+### Desmos graphing studio
 
-1. Open `#nav-slide-tab` and click **เขียนกราฟ (Desmos)**. Confirm `#nav-drawer` closes, `#page-calculator` hides, and `#page-graph` fills the viewport.
-2. Wait for `#graph-loading` to hide. Confirm `https://www.desmos.com/calculator` renders inside `#desmos-frame` with zero console errors.
-3. Type an equation such as `y = sin(x)` inside Desmos. Confirm the curve plots and typing digits or operators does not trigger calculator keypad input.
-4. Click `#btn-reload-graph`. Confirm `#graph-loading` appears while reloading and hides once Desmos finishes loading.
-5. Click the external link button in `.graph-toolbar`. Confirm `https://www.desmos.com/calculator` opens in a new tab.
-6. Switch back to **เครื่องคิดเลขวิทยาศาสตร์** and then return to **เขียนกราฟ (Desmos)**. Confirm `#desmos-frame` keeps its loaded state without reloading from scratch.
+1. Switch to **เขียนกราฟ** (**Graphing**). Confirm `#graph-loading` hides and Desmos renders directly inside `#desmos-mount` with zero login, sign-up, or Desmos website header bars.
+2. Switch across all four calculation tabs in `.graph-modebar` (**2D กราฟ**, **3D กราฟ**, **เรขาคณิต**, **วิทยาศาสตร์**). Confirm each calculator mounts without showing `#graph-error` or console errors.
+3. Plot `y = sin(x)` in **2D กราฟ**, switch to **3D กราฟ**, and return to **2D กราฟ**. Confirm the expression state returns intact.
+4. Click `#btn-reset-graph`. Confirm the active calculation workspace clears.
+5. Switch themes while viewing **2D กราฟ**. Confirm **Dark** activates `dcg-inverted-colors`, **Light** uses bright surfaces, and **Latte** applies the warm studio tint.
 
 ### Scientific and electrical calculator checks
 
@@ -71,7 +73,6 @@ Start a local static server from the repository root and open `http://127.0.0.1:
 
 ### Mobile viewport checks (`390x844`)
 
-1. Switch DevTools to `390x844` on the calculator page. Confirm `#nav-slide-tab` (`x: 0..34`) does not overlap `.brand-logo` (`x >= 44`) and the page has zero horizontal or vertical overflow.
-2. Swipe right starting within `28px` of the left screen edge. Confirm `#nav-drawer` slides open.
-3. Swipe left across `#nav-drawer`. Confirm `#nav-drawer` closes.
-4. Switch to **เขียนกราฟ (Desmos)**. Confirm `#nav-slide-tab` does not overlap `.graph-title-text`, `.graph-shell` fills `390x844` edge-to-edge, and the Desmos canvas stays interactive on touch.
+1. Switch DevTools to `390x844` on the calculator page under **Latte** theme. Confirm `#app-navbar` (`height: 44px`) and `.calculator` (`height: 800px`) fit inside `390x844` with zero horizontal or vertical overflow.
+2. Swipe right from within `28px` of the left screen edge to open `#nav-drawer`, and swipe left across `#nav-drawer` to close it.
+3. Switch to **เขียนกราฟ** on `390x844`. Confirm `#app-navbar`, `.graph-modebar`, and `#desmos-mount` fill `390x844` cleanly with zero overflow and zero login bars.

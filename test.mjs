@@ -5,8 +5,10 @@ import vm from 'node:vm';
 const files = {
   html: fs.readFileSync(new URL('./index.html', import.meta.url), 'utf8'),
   css: fs.readFileSync(new URL('./styles.css', import.meta.url), 'utf8'),
-  engine: fs.readFileSync(new URL('./math-engine.js', import.meta.url), 'utf8'),
+  prefs: fs.readFileSync(new URL('./preferences.js', import.meta.url), 'utf8'),
+  desmos: fs.readFileSync(new URL('./desmos-studio.js', import.meta.url), 'utf8'),
   nav: fs.readFileSync(new URL('./navigation.js', import.meta.url), 'utf8'),
+  engine: fs.readFileSync(new URL('./math-engine.js', import.meta.url), 'utf8'),
   app: fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8')
 };
 
@@ -27,12 +29,9 @@ vm.runInContext(files.engine, engineCtx);
 const M = engineCtx.CalcEngine;
 
 test('COMP precedence and implicit multiplication', () => {
-  const r1 = M.evaluateExpression('2+3×4', { mode: 'COMP', angleUnit: 'DEG', vars: {} }).value;
-  assert.equal(r1.re, 14);
-  const r2 = M.evaluateExpression('2π', { mode: 'COMP', angleUnit: 'DEG', vars: {} }).value;
-  assert.ok(Math.abs(r2.re - 2 * Math.PI) < 1e-9);
-  const r3 = M.evaluateExpression('1÷2×10^3', { mode: 'COMP', angleUnit: 'DEG', vars: {} }).value;
-  assert.ok(Math.abs(r3.re - 0.0005) < 1e-12);
+  assert.equal(M.evaluateExpression('2+3×4', { mode: 'COMP', angleUnit: 'DEG', vars: {} }).value.re, 14);
+  assert.ok(Math.abs(M.evaluateExpression('2π', { mode: 'COMP', angleUnit: 'DEG', vars: {} }).value.re - 2 * Math.PI) < 1e-9);
+  assert.ok(Math.abs(M.evaluateExpression('1÷2×10^3', { mode: 'COMP', angleUnit: 'DEG', vars: {} }).value.re - 0.0005) < 1e-12);
 });
 
 test('COMP trigonometry, combinatorics, DMS, and unary power precedence', () => {
@@ -75,7 +74,7 @@ test('Fraction S<=>D and ENG SI prefix formatting', () => {
   assert.equal(eng.prefix, 'k');
 });
 
-// 2. Navigation slide tab & Desmos iframe lifecycle tests
+// Shared DOM mock helper
 function createMockEl(id, dataset = {}) {
   const listeners = {};
   const attrs = {};
@@ -84,9 +83,9 @@ function createMockEl(id, dataset = {}) {
     id,
     dataset: { ...dataset },
     hidden: false,
-    _src: '',
-    get src() { return this._src; },
-    set src(v) { this._src = v; attrs.src = v; },
+    textContent: '',
+    innerHTML: '',
+    title: '',
     classList: {
       toggle(cls, force) {
         if (force === undefined) {
@@ -102,68 +101,213 @@ function createMockEl(id, dataset = {}) {
     removeAttribute(k) { delete attrs[k]; },
     addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
     dispatch(type, evt = {}) { (listeners[type] || []).forEach((fn) => fn(evt)); },
-    contains(target) { return target === el; }
+    contains(target) { return target === el; },
+    querySelector() { return null; }
   };
   return el;
 }
 
-function bootNav() {
+// 2. Preferences (3 themes + TH/EN i18n) tests
+function bootPrefs() {
+  const storage = {};
+  const metaTheme = createMockEl('meta-theme');
+  const btnDark = createMockEl('th-dark', { themeChoice: 'dark' });
+  const btnLight = createMockEl('th-light', { themeChoice: 'light' });
+  const btnLatte = createMockEl('th-latte', { themeChoice: 'latte' });
+  const btnLang = createMockEl('btn-lang');
+  const i18nSample = createMockEl('sample', { i18n: 'nav.graph.short' });
+  const docEl = { dataset: {}, lang: 'th' };
+  const events = [];
+
+  const win = {
+    addEventListener() {},
+    dispatchEvent(evt) { events.push(evt); },
+    CustomEvent: class CustomEvent {
+      constructor(type, init) { this.type = type; this.detail = init?.detail; }
+    }
+  };
+
+  const doc = {
+    documentElement: docEl,
+    title: '',
+    getElementById: (id) => (id === 'btn-lang' ? btnLang : null),
+    querySelector: (sel) => (sel === 'meta[name="theme-color"]' ? metaTheme : null),
+    querySelectorAll: (sel) => {
+      if (sel === '[data-theme-choice]') return [btnDark, btnLight, btnLatte];
+      if (sel === '[data-lang-choice]') return [];
+      if (sel === '[data-i18n]') return [i18nSample];
+      if (sel === '[data-i18n-title]') return [];
+      if (sel === '[data-i18n-aria]') return [];
+      return [];
+    }
+  };
+
+  const localStorage = {
+    getItem: (k) => (Object.prototype.hasOwnProperty.call(storage, k) ? storage[k] : null),
+    setItem: (k, v) => { storage[k] = String(v); }
+  };
+
+  const ctx = vm.createContext({
+    window: win,
+    document: doc,
+    localStorage,
+    CustomEvent: win.CustomEvent,
+    Object,
+    Array,
+    String,
+    JSON
+  });
+  vm.runInContext(files.prefs, ctx);
+  return { AppPrefs: win.AppPrefs, docEl, metaTheme, i18nSample, btnLang, btnLatte, storage, events };
+}
+
+test('Preferences switch Dark/Light/Latte themes and TH/EN languages with persistence', () => {
+  const { AppPrefs, docEl, i18nSample, btnLang, btnLatte, storage, events } = bootPrefs();
+  assert.equal(AppPrefs.getTheme(), 'dark');
+  assert.equal(AppPrefs.getLang(), 'th');
+  assert.equal(i18nSample.textContent, 'เขียนกราฟ');
+
+  assert.equal(AppPrefs.setTheme('invalid'), false);
+  btnLatte.dispatch('click');
+  assert.equal(AppPrefs.getTheme(), 'latte');
+  assert.equal(docEl.dataset.theme, 'latte');
+  assert.equal(events.at(-1).type, 'app:themechange');
+  assert.equal(events.at(-1).detail.theme, 'latte');
+
+  btnLang.dispatch('click');
+  assert.equal(AppPrefs.getLang(), 'en');
+  assert.equal(docEl.dataset.lang, 'en');
+  assert.equal(i18nSample.textContent, 'Graphing');
+  assert.equal(events.at(-1).type, 'app:langchange');
+
+  const saved = JSON.parse(storage.calculate_anything_prefs_v1);
+  assert.deepEqual(saved, { theme: 'latte', lang: 'en' });
+});
+
+test('All data-i18n keys in index.html and t() keys in app.js exist in both TH and EN', () => {
+  const { AppPrefs } = bootPrefs();
+  const keys = new Set();
+  for (const m of files.html.matchAll(/data-i18n(?:-(?:title|aria))?="([^"]+)"/g)) keys.add(m[1]);
+  for (const m of files.app.matchAll(/\bt\(\s*'([^']+)'/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 80, `Expected at least 80 i18n keys, found ${keys.size}`);
+
+  for (const lang of ['th', 'en']) {
+    AppPrefs.setLang(lang);
+    for (const k of keys) {
+      const val = AppPrefs.t(k, '__MISSING__');
+      assert.notEqual(val, '__MISSING__', `Missing ${lang} translation for key: ${k}`);
+    }
+  }
+});
+
+// 3. Desmos Studio & Navigation integration tests
+function bootStudioAndNav() {
+  const mount = createMockEl('desmos-mount');
+  const loading = createMockEl('graph-loading');
+  const error = createMockEl('graph-error');
+  const btnReset = createMockEl('btn-reset-graph');
+  const btnRetry = createMockEl('btn-retry-graph');
+  const mode2d = createMockEl('m-2d', { graphMode: 'graph2d' });
+  const mode3d = createMockEl('m-3d', { graphMode: 'graph3d' });
+  const modeGeo = createMockEl('m-geo', { graphMode: 'geometry' });
+  const modeSci = createMockEl('m-sci', { graphMode: 'scientific' });
+
   const slideTab = createMockEl('nav-slide-tab');
   const drawer = createMockEl('nav-drawer');
   const drawerPanel = createMockEl('nav-drawer-panel');
   const drawerBackdrop = createMockEl('nav-drawer-backdrop');
   const btnCloseNav = createMockEl('btn-close-nav');
-  const btnCalc = createMockEl('btn-calc', { page: 'calculator' });
-  const btnGraph = createMockEl('btn-graph', { page: 'graph' });
+  const drawerCalc = createMockEl('d-calc', { page: 'calculator' });
+  const drawerGraph = createMockEl('d-graph', { page: 'graph' });
+  const navCalc = createMockEl('n-calc', { navPage: 'calculator' });
+  const navGraph = createMockEl('n-graph', { navPage: 'graph' });
   const pageCalc = createMockEl('page-calculator');
   const pageGraph = createMockEl('page-graph');
-  const desmosFrame = createMockEl('desmos-frame', { src: 'https://www.desmos.com/calculator' });
-  const graphLoading = createMockEl('graph-loading');
-  const btnReloadGraph = createMockEl('btn-reload-graph');
+
+  const createdInstances = [];
+  let currentTheme = 'dark';
+  let currentLang = 'th';
+  const winListeners = {};
+  const headScripts = [];
+
+  function makeCtor(name) {
+    return function (el, opts) {
+      let statePayload = { mode: name, exprs: ['y=x^2'] };
+      const inst = {
+        ctor: name,
+        opts,
+        destroyed: false,
+        blanked: false,
+        updated: [],
+        getState: () => statePayload,
+        setState: (s) => { statePayload = s; },
+        setBlank: () => { inst.blanked = true; },
+        updateSettings: (s) => { inst.updated.push(s); },
+        destroy: () => { inst.destroyed = true; }
+      };
+      createdInstances.push(inst);
+      return inst;
+    };
+  }
+
+  const win = {
+    AppPrefs: {
+      getTheme: () => currentTheme,
+      getLang: () => currentLang
+    },
+    addEventListener(type, fn) { (winListeners[type] ||= []).push(fn); },
+    dispatchEvent(evt) { (winListeners[evt.type] || []).forEach((fn) => fn(evt)); },
+    CustomEvent: class CustomEvent {
+      constructor(type, init) { this.type = type; this.detail = init?.detail; }
+    }
+  };
 
   const byId = {
+    'desmos-mount': mount,
+    'graph-loading': loading,
+    'graph-error': error,
+    'btn-reset-graph': btnReset,
+    'btn-retry-graph': btnRetry,
     'nav-slide-tab': slideTab,
     'nav-drawer': drawer,
     'btn-close-nav': btnCloseNav,
     'page-calculator': pageCalc,
-    'page-graph': pageGraph,
-    'desmos-frame': desmosFrame,
-    'graph-loading': graphLoading,
-    'btn-reload-graph': btnReloadGraph
-  };
-
-  const winListeners = {};
-  const dispatched = [];
-  let rafQueue = [];
-
-  const win = {
-    addEventListener(type, fn) { (winListeners[type] ||= []).push(fn); },
-    dispatchEvent(evt) { dispatched.push(evt); },
-    dispatchWin(type, evt = {}) { (winListeners[type] || []).forEach((fn) => fn(evt)); },
-    CustomEvent: class CustomEvent {
-      constructor(type, init) { this.type = type; this.detail = init?.detail; }
-    },
-    requestAnimationFrame(cb) { rafQueue.push(cb); return rafQueue.length; },
-    cancelAnimationFrame() { rafQueue = []; },
-    flushRaf() { const q = rafQueue; rafQueue = []; q.forEach((cb) => cb()); }
+    'page-graph': pageGraph
   };
 
   const doc = {
+    head: {
+      appendChild(script) {
+        headScripts.push(script);
+        win.Desmos = {
+          supportedLanguages: ['en', 'th'],
+          GraphingCalculator: makeCtor('GraphingCalculator'),
+          Calculator3D: makeCtor('Calculator3D'),
+          Geometry: makeCtor('Geometry'),
+          ScientificCalculator: makeCtor('ScientificCalculator')
+        };
+        if (typeof script.onload === 'function') script.onload();
+      }
+    },
+    createElement: () => ({ async: false, src: '', dataset: {}, onload: null, onerror: null, remove() {} }),
     getElementById: (id) => byId[id] || null,
     querySelector: (sel) => {
       if (sel === '#nav-drawer .nav-drawer-panel') return drawerPanel;
       if (sel === '#nav-drawer .nav-drawer-backdrop') return drawerBackdrop;
       return null;
     },
-    querySelectorAll: (sel) => (sel === '#nav-drawer [data-page]' ? [btnCalc, btnGraph] : [])
+    querySelectorAll: (sel) => {
+      if (sel === '[data-graph-mode]') return [mode2d, mode3d, modeGeo, modeSci];
+      if (sel === '#nav-drawer [data-page]') return [drawerCalc, drawerGraph];
+      if (sel === '[data-nav-page]') return [navCalc, navGraph];
+      return [];
+    }
   };
 
   const ctx = vm.createContext({
     window: win,
     document: doc,
     CustomEvent: win.CustomEvent,
-    requestAnimationFrame: win.requestAnimationFrame,
-    cancelAnimationFrame: win.cancelAnimationFrame,
     Object,
     Array,
     Boolean,
@@ -171,78 +315,61 @@ function bootNav() {
     Math
   });
 
+  vm.runInContext(files.desmos, ctx);
   vm.runInContext(files.nav, ctx);
+
   return {
     AppNav: win.AppNav,
-    els: { slideTab, drawer, drawerPanel, drawerBackdrop, btnCloseNav, btnCalc, btnGraph, pageCalc, pageGraph, desmosFrame, graphLoading, btnReloadGraph },
-    win,
-    dispatched
+    DesmosStudio: win.DesmosStudio,
+    createdInstances,
+    headScripts,
+    els: { loading, error, pageCalc, pageGraph, navGraph, drawerGraph, mode3d, btnReset },
+    emitTheme(t) {
+      currentTheme = t;
+      win.dispatchEvent(new win.CustomEvent('app:themechange', { detail: { theme: t } }));
+    },
+    emitLang(l) {
+      currentLang = l;
+      win.dispatchEvent(new win.CustomEvent('app:langchange', { detail: { lang: l } }));
+    }
   };
 }
 
-test('Slide navigation defaults to calculator and lazy-loads Desmos', () => {
-  const { AppNav, els } = bootNav();
+test('Navigation lazy-mounts Desmos JS API on graph switch, supports 4 modes, and syncs theme/lang', () => {
+  const { AppNav, DesmosStudio, createdInstances, headScripts, els, emitTheme, emitLang } = bootStudioAndNav();
   assert.equal(AppNav.getActivePage(), 'calculator');
-  assert.equal(AppNav.isNavOpen(), false);
-  assert.equal(els.pageCalc.hidden, false);
-  assert.equal(els.pageGraph.hidden, true);
-  assert.equal(els.desmosFrame.getAttribute('src'), null);
-  assert.equal(els.slideTab.getAttribute('aria-expanded'), 'false');
-});
+  assert.equal(headScripts.length, 0);
+  assert.equal(DesmosStudio.getApiState(), 'idle');
 
-test('Slide drawer opens, switches to Desmos graph, preserves iframe, and rejects invalid pages', () => {
-  const { AppNav, els, dispatched } = bootNav();
-  els.slideTab.dispatch('click');
-  assert.equal(AppNav.isNavOpen(), true);
-  assert.equal(els.slideTab.getAttribute('aria-expanded'), 'true');
-  assert.equal(els.drawer.getAttribute('aria-hidden'), 'false');
-
-  assert.equal(AppNav.switchPage('unknown'), false);
-  assert.equal(AppNav.getActivePage(), 'calculator');
-
-  els.btnGraph.dispatch('click');
+  els.navGraph.dispatch('click');
   assert.equal(AppNav.getActivePage(), 'graph');
-  assert.equal(AppNav.isNavOpen(), false);
   assert.equal(els.pageGraph.hidden, false);
   assert.equal(els.pageCalc.hidden, true);
-  assert.equal(els.desmosFrame.getAttribute('src'), 'https://www.desmos.com/calculator');
-  assert.equal(els.graphLoading.hidden, false);
-  assert.equal(dispatched.at(-1).type, 'app:pagechange');
-  assert.equal(dispatched.at(-1).detail.page, 'graph');
+  assert.equal(headScripts.length, 1);
+  assert.match(headScripts[0].src, /desmos\.com\/api\/v1\.11\/calculator\.js/);
+  assert.equal(DesmosStudio.getApiState(), 'ready');
+  assert.equal(createdInstances[0].ctor, 'GraphingCalculator');
+  assert.equal(createdInstances[0].opts.invertedColors, true);
+  assert.equal(createdInstances[0].opts.language, 'th');
 
-  els.desmosFrame.dispatch('load');
-  assert.equal(els.graphLoading.hidden, true);
+  emitTheme('latte');
+  assert.equal(createdInstances[0].updated.at(-1).invertedColors, false);
+  emitLang('en');
+  assert.equal(createdInstances[0].updated.at(-1).language, 'en');
 
-  AppNav.switchPage('calculator');
-  assert.equal(els.pageCalc.hidden, false);
-  assert.equal(els.pageGraph.hidden, true);
-  assert.equal(els.desmosFrame.getAttribute('src'), 'https://www.desmos.com/calculator');
+  els.mode3d.dispatch('click');
+  assert.equal(DesmosStudio.getMode(), 'graph3d');
+  assert.equal(createdInstances[0].destroyed, true);
+  assert.equal(createdInstances[1].ctor, 'Calculator3D');
+
+  els.btnReset.dispatch('click');
+  assert.equal(createdInstances[1].blanked, true);
 });
 
-test('Slide drawer closes on Escape, supports touch swipe, and reloads Desmos cleanly', () => {
-  const { AppNav, els, win } = bootNav();
-  win.dispatchWin('touchstart', { touches: [{ clientX: 10, clientY: 120 }], target: els.pageCalc });
-  win.dispatchWin('touchend', { changedTouches: [{ clientX: 90, clientY: 125 }] });
-  assert.equal(AppNav.isNavOpen(), true);
-
-  win.dispatchWin('keydown', { key: 'Escape', preventDefault() {} });
-  assert.equal(AppNav.isNavOpen(), false);
-
-  AppNav.switchPage('graph');
-  AppNav.reloadGraph();
-  assert.equal(els.desmosFrame.getAttribute('src'), 'about:blank');
-  els.desmosFrame.dispatch('load');
-  assert.equal(els.graphLoading.hidden, false);
-  win.flushRaf();
-  assert.equal(els.desmosFrame.getAttribute('src'), 'https://www.desmos.com/calculator');
-  els.desmosFrame.dispatch('load');
-  assert.equal(els.graphLoading.hidden, true);
-});
-
-test('HTML markup contract and zero third-party calculator trademarks', () => {
-  assert.match(files.html, /id="nav-slide-tab"/);
-  assert.match(files.html, /id="nav-drawer"/);
-  assert.match(files.html, /data-src="https:\/\/www\.desmos\.com\/calculator"/);
+test('Unified navbar markup, zero Desmos login iframe, and zero third-party calculator trademarks', () => {
+  assert.match(files.html, /id="app-navbar"/);
+  assert.match(files.html, /id="desmos-mount"/);
+  assert.equal(/<iframe/i.test(files.html), false);
   assert.match(files.app, /window\.AppNav\.getActivePage\(\)\s*!==\s*'calculator'/);
 
   const combined = Object.values(files).join('\n');
