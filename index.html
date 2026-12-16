@@ -1,0 +1,372 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#1a1d24">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>CalculateAnything — เครื่องคิดเลขวิทยาศาสตร์และไฟฟ้า</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <main class="calculator" id="calculator" aria-label="CalculateAnything Scientific Calculator">
+      <!-- Top Metallic Bezel & Branding -->
+      <header class="calc-header">
+        <div class="brand-group">
+          <div class="brand-row">
+            <span class="brand-logo">CalculateAnything</span>
+          </div>
+          <div class="brand-sub">
+            <span class="series-badge">SCI-ENG</span>
+            <span class="display-tagline">Natural Display</span>
+          </div>
+        </div>
+        <div class="header-right">
+          <div class="solar-panel" title="Two Way Power Solar Panel" aria-hidden="true">
+            <div class="solar-cell"></div>
+            <div class="solar-cell"></div>
+            <div class="solar-cell"></div>
+            <div class="solar-cell"></div>
+          </div>
+          <div class="utility-actions">
+            <button type="button" class="util-btn" id="btn-history" title="ประวัติการคำนวณ (History)" aria-label="เปิดประวัติการคำนวณ">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><polyline points="12 7 12 12 15 15"/></svg>
+            </button>
+            <button type="button" class="util-btn" id="btn-lcd-light" title="สลับแสงหน้าจอ LCD" aria-label="สลับแสงหน้าจอ LCD">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41"/></svg>
+            </button>
+            <button type="button" class="util-btn" id="btn-help" title="คู่มือการใช้งาน" aria-label="เปิดคู่มือการใช้งาน">?</button>
+          </div>
+        </div>
+      </header>
+
+      <!-- LCD Screen Frame -->
+      <section class="lcd-bezel" aria-live="polite">
+        <div class="lcd-screen" id="lcd-screen">
+          <!-- Status Indicators Bar -->
+          <div class="lcd-indicators" id="lcd-indicators">
+            <span class="ind" id="ind-shift">S</span>
+            <span class="ind" id="ind-alpha">A</span>
+            <span class="ind" id="ind-m">M</span>
+            <span class="ind" id="ind-sto">STO</span>
+            <span class="ind" id="ind-hyp">HYP</span>
+            <span class="ind active" id="ind-angle">D</span>
+            <span class="ind" id="ind-format">NORM</span>
+            <span class="ind active" id="ind-mode">COMP</span>
+            <span class="ind" id="ind-base"></span>
+            <span class="ind" id="ind-eng"></span>
+            <span class="ind" id="ind-history">▲▼</span>
+          </div>
+
+          <!-- Normal Calculation View -->
+          <div class="lcd-main" id="lcd-calc-view">
+            <div class="lcd-expr-wrap" id="lcd-expr-wrap">
+              <div class="lcd-expr" id="lcd-expr"></div>
+            </div>
+            <div class="lcd-result-row">
+              <span class="lcd-result-prefix" id="lcd-result-prefix"></span>
+              <div class="lcd-result" id="lcd-result">0</div>
+            </div>
+          </div>
+
+          <!-- Interactive LCD Menu Overlay (MODE / SETUP / CONST / CONV / CMPLX) -->
+          <div class="lcd-menu hidden" id="lcd-menu" role="dialog" aria-label="Calculator Menu">
+            <div class="lcd-menu-header">
+              <span id="lcd-menu-title">MODE</span>
+              <span class="lcd-menu-hint" id="lcd-menu-hint">กดตัวเลข / AC ออก</span>
+            </div>
+            <div class="lcd-menu-grid" id="lcd-menu-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Upper Control Cluster: SHIFT, ALPHA, REPLAY D-PAD, MODE, ON -->
+      <section class="control-cluster">
+        <div class="cluster-side cluster-left">
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">SHIFT</span></div>
+            <button type="button" class="key key-pill key-shift" data-action="shift">SHIFT</button>
+          </div>
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-alpha">ALPHA</span></div>
+            <button type="button" class="key key-pill key-alpha" data-action="alpha">ALPHA</button>
+          </div>
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">SOLVE</span><span class="lbl-alpha">=</span></div>
+            <button type="button" class="key key-sci" data-key="const-menu" data-shift="conv-menu">CONST</button>
+          </div>
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">x!</span></div>
+            <button type="button" class="key key-sci" data-key="inv" data-shift="fact">x⁻¹</button>
+          </div>
+        </div>
+
+        <!-- 4-Way REPLAY Rocker -->
+        <div class="replay-wrap" aria-label="Replay Navigation">
+          <div class="replay-ring">
+            <span class="replay-title">REPLAY</span>
+            <button type="button" class="replay-btn replay-up" data-action="nav-up" aria-label="ย้อนดูประวัติขึ้น"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor"><path d="M6 2L11 9H1Z"/></svg></button>
+            <button type="button" class="replay-btn replay-down" data-action="nav-down" aria-label="ดูประวัติลง"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor"><path d="M6 10L1 3H11Z"/></svg></button>
+            <button type="button" class="replay-btn replay-left" data-action="nav-left" aria-label="เลื่อนเคอร์เซอร์ซ้าย"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor"><path d="M2 6L9 1V11Z"/></svg></button>
+            <button type="button" class="replay-btn replay-right" data-action="nav-right" aria-label="เลื่อนเคอร์เซอร์ขวา"><svg viewBox="0 0 12 12" width="9" height="9" fill="currentColor"><path d="M10 6L3 11V1Z"/></svg></button>
+            <div class="replay-center"></div>
+          </div>
+        </div>
+
+        <div class="cluster-side cluster-right">
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">SETUP</span></div>
+            <button type="button" class="key key-pill key-mode" data-action="mode" data-shift="setup">MODE</button>
+          </div>
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">RESET</span></div>
+            <button type="button" class="key key-pill key-on" data-action="on" data-shift="reset">ON</button>
+          </div>
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">∠</span><span class="lbl-alpha">i</span></div>
+            <button type="button" class="key key-sci" data-key="cmplx-menu" data-shift="angle" data-alpha="imag">CMPLX</button>
+          </div>
+          <div class="key-slot">
+            <div class="key-labels"><span class="lbl-shift">x³</span></div>
+            <button type="button" class="key key-sci" data-key="logbase" data-shift="cube">log<sub>a</sub>b</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Scientific Function Matrix (6 Columns x 3 Rows) -->
+      <section class="sci-grid" aria-label="Scientific Functions">
+        <!-- Row 1 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">d/c</span><span class="lbl-base">DEC</span></div>
+          <button type="button" class="key key-sci" data-key="frac" data-shift="mixed-toggle" data-base="DEC">□/□</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">³√</span><span class="lbl-base">HEX</span></div>
+          <button type="button" class="key key-sci" data-key="sqrt" data-shift="cbrt" data-base="HEX">√■</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">x³</span><span class="lbl-base">BIN</span></div>
+          <button type="button" class="key key-sci" data-key="sq" data-shift="cube" data-base="BIN">x²</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">ˣ√</span><span class="lbl-base">OCT</span></div>
+          <button type="button" class="key key-sci" data-key="pow" data-shift="xroot" data-base="OCT">x<sup>■</sup></button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">10<sup>x</sup></span></div>
+          <button type="button" class="key key-sci" data-key="log" data-shift="pow10">log</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">e<sup>x</sup></span><span class="lbl-alpha">e</span></div>
+          <button type="button" class="key key-sci" data-key="ln" data-shift="exp" data-alpha="const-e">ln</button>
+        </div>
+
+        <!-- Row 2 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">Abs</span><span class="lbl-alpha">A</span></div>
+          <button type="button" class="key key-sci" data-key="neg" data-shift="abs" data-alpha="var-A">(−)</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">←</span><span class="lbl-alpha">B</span></div>
+          <button type="button" class="key key-sci" data-key="dms" data-shift="dms-toggle" data-alpha="var-B">° ' "</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">∥</span><span class="lbl-alpha">C</span></div>
+          <button type="button" class="key key-sci" data-key="hyp" data-shift="parallel" data-alpha="var-C">hyp</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">sin⁻¹</span><span class="lbl-alpha">D</span></div>
+          <button type="button" class="key key-sci" data-key="sin" data-shift="asin" data-alpha="var-D">sin</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">cos⁻¹</span><span class="lbl-alpha">E</span></div>
+          <button type="button" class="key key-sci" data-key="cos" data-shift="acos" data-alpha="var-E">cos</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">tan⁻¹</span><span class="lbl-alpha">F</span></div>
+          <button type="button" class="key key-sci" data-key="tan" data-shift="atan" data-alpha="var-F">tan</button>
+        </div>
+
+        <!-- Row 3 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">STO</span></div>
+          <button type="button" class="key key-sci" data-key="rcl" data-shift="sto">RCL</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">←</span><span class="lbl-alpha">i</span></div>
+          <button type="button" class="key key-sci" data-key="eng" data-shift="eng-back" data-alpha="imag">ENG</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">%</span></div>
+          <button type="button" class="key key-sci" data-key="lparen" data-shift="percent">(</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">,</span><span class="lbl-alpha">X</span></div>
+          <button type="button" class="key key-sci" data-key="rparen" data-shift="comma" data-alpha="var-X">)</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">a b/c</span><span class="lbl-alpha">Y</span></div>
+          <button type="button" class="key key-sci" data-key="sd" data-shift="mixed-toggle" data-alpha="var-Y">S⇔D</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">M−</span><span class="lbl-alpha">M</span></div>
+          <button type="button" class="key key-sci" data-key="mplus" data-shift="mminus" data-alpha="var-M">M+</button>
+        </div>
+      </section>
+
+      <!-- Main Numeric & Operator Pad (5 Columns x 4 Rows) -->
+      <section class="num-grid" aria-label="Number and Operator Pad">
+        <!-- Row 1 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">CONST</span></div>
+          <button type="button" class="key key-num" data-key="7" data-shift="const-menu">7</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">CONV</span></div>
+          <button type="button" class="key key-num" data-key="8" data-shift="conv-menu">8</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">CLR</span></div>
+          <button type="button" class="key key-num" data-key="9" data-shift="clr-menu">9</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">INS</span></div>
+          <button type="button" class="key key-del" data-action="del" data-shift="ins">DEL</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">OFF</span></div>
+          <button type="button" class="key key-ac" data-action="ac" data-shift="off">AC</button>
+        </div>
+
+        <!-- Row 2 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">AND</span></div>
+          <button type="button" class="key key-num" data-key="4" data-shift="bit-and">4</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">OR</span></div>
+          <button type="button" class="key key-num" data-key="5" data-shift="bit-or">5</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">XOR</span></div>
+          <button type="button" class="key key-num" data-key="6" data-shift="bit-xor">6</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">nPr</span></div>
+          <button type="button" class="key key-op" data-key="mul" data-shift="npr">×</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">nCr</span></div>
+          <button type="button" class="key key-op" data-key="div" data-shift="ncr">÷</button>
+        </div>
+
+        <!-- Row 3 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">ELEC</span></div>
+          <button type="button" class="key key-num" data-key="1" data-shift="elec-menu">1</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">CMPLX</span></div>
+          <button type="button" class="key key-num" data-key="2" data-shift="cmplx-menu">2</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">BASE</span></div>
+          <button type="button" class="key key-num" data-key="3" data-shift="base-menu">3</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">Pol</span></div>
+          <button type="button" class="key key-op" data-key="add" data-shift="pol">+</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">Rec</span></div>
+          <button type="button" class="key key-op" data-key="sub" data-shift="rec">−</button>
+        </div>
+
+        <!-- Row 4 -->
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">Rnd</span></div>
+          <button type="button" class="key key-num" data-key="0" data-shift="rnd">0</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">Ran#</span></div>
+          <button type="button" class="key key-num" data-key="dot" data-shift="ran">.</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">π</span><span class="lbl-alpha">e</span></div>
+          <button type="button" class="key key-num key-exp" data-key="exp10" data-shift="pi" data-alpha="const-e">×10<sup>x</sup></button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">DRG▸</span></div>
+          <button type="button" class="key key-num key-ans" data-key="ans" data-shift="drg">Ans</button>
+        </div>
+        <div class="key-slot">
+          <div class="key-labels"><span class="lbl-shift">≈</span></div>
+          <button type="button" class="key key-eq" data-action="equals" data-shift="approx">=</button>
+        </div>
+      </section>
+    </main>
+
+    <!-- Slide-over History Drawer -->
+    <aside class="drawer hidden" id="history-drawer" aria-label="ประวัติการคำนวณ">
+      <div class="drawer-backdrop" data-close="history-drawer"></div>
+      <div class="drawer-panel">
+        <div class="drawer-header">
+          <h2>ประวัติการคำนวณ (History)</h2>
+          <div class="drawer-header-actions">
+            <button type="button" class="drawer-text-btn" id="btn-clear-history">ล้างทั้งหมด</button>
+            <button type="button" class="drawer-close-btn" data-close="history-drawer" aria-label="ปิด">✕</button>
+          </div>
+        </div>
+        <div class="drawer-body" id="history-list">
+          <p class="drawer-empty">ยังไม่มีประวัติการคำนวณ</p>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Slide-over Quick Guide / Reference Drawer -->
+    <aside class="drawer hidden" id="help-drawer" aria-label="คู่มือการใช้งาน">
+      <div class="drawer-backdrop" data-close="help-drawer"></div>
+      <div class="drawer-panel">
+        <div class="drawer-header">
+          <h2>คู่มือ CalculateAnything</h2>
+          <button type="button" class="drawer-close-btn" data-close="help-drawer" aria-label="ปิด">✕</button>
+        </div>
+        <div class="drawer-body guide-content">
+          <div class="guide-card">
+            <h3>โหมดการทำงาน (MODE)</h3>
+            <ul>
+              <li><strong>1: COMP</strong> — คำนวณวิทยาศาสตร์ทั่วไป, เศษส่วน (<code>S⇔D</code>), สัญกรณ์วิศวกรรม (<code>ENG</code>)</li>
+              <li><strong>2: CMPLX</strong> — จำนวนเชิงซ้อนและเฟสเซอร์ไฟฟ้า เช่น <code>3+4i</code>, <code>10∠30</code> กด <code>S⇔D</code> หรือ <code>CMPLX</code> เพื่อสลับ Polar ⇔ Rect</li>
+              <li><strong>3: BASE-N</strong> — เลขฐาน <code>DEC / HEX / BIN / OCT</code> พร้อม <code>AND / OR / XOR</code> (ใช้ปุ่ม <code>A–F</code> ในแถวบน)</li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <h3>ฟังก์ชันวิศวกรรมไฟฟ้า</h3>
+            <ul>
+              <li><strong>ความต้านทานขนาน (∥)</strong>: กด <code>SHIFT</code> + <code>hyp</code> เช่น <code>100∥100 = 50</code></li>
+              <li><strong>สัญกรณ์วิศวกรรม (ENG)</strong>: กด <code>ENG</code> หรือ <code>SHIFT+ENG</code> เลื่อนหน่วย <code>p, n, µ, m, k, M, G, T</code></li>
+              <li><strong>ค่าคงที่ (CONST)</strong>: กด <code>CONST</code> หรือ <code>SHIFT+7</code> เช่น <code>c, ε₀, μ₀, e, h, k_B</code></li>
+              <li><strong>แปลงหน่วย (CONV)</strong>: กด <code>SHIFT+8</code> เช่น <code>dB↔ratio, °C↔°F, W↔dBm, rad↔deg</code></li>
+              <li><strong>เครื่องมือไฟฟ้า (ELEC)</strong>: กด <code>SHIFT+1</code> ช่วยคำนวณค่าอิมพีแดนซ์ <code>X_L, X_C, f₀, dB</code></li>
+            </ul>
+          </div>
+          <div class="guide-card">
+            <h3>การใช้งานปุ่มและคีย์บอร์ด</h3>
+            <ul>
+              <li><span class="tag-shift">SHIFT</span> เรียกฟังก์ชันสีทองด้านบนปุ่ม / <span class="tag-alpha">ALPHA</span> เรียกตัวแปร <code>A–F, X, Y, M, i, e</code></li>
+              <li><code>STO</code> (<code>SHIFT+RCL</code>) + ตัวแปร เพื่อบันทึกค่า, <code>RCL</code> + ตัวแปร เพื่อเรียกค่า</li>
+              <li><code>REPLAY ◀ ▶</code> เลื่อนเคอร์เซอร์แก้ไขสมการ, <code>▲ ▼</code> ย้อนดูประวัติ</li>
+              <li>คีย์บอร์ดคอมพิวเตอร์: พิมพ์ตัวเลข, <code>+ - * / ^ ( )</code>, <code>Enter</code> (=), <code>Backspace</code> (DEL), <code>Esc</code> (AC)</li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="math-engine.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
