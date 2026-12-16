@@ -61,6 +61,19 @@
               </span>
               <span class="nav-item-indicator" aria-hidden="true"></span>
             </button>
+
+            <button type="button" class="nav-item" data-page="health">
+              <span class="nav-item-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+                </svg>
+              </span>
+              <span class="nav-item-copy">
+                <span class="nav-item-label" data-i18n="nav.health.label">คำนวณแคลอรี่และสุขภาพ</span>
+                <span class="nav-item-desc" data-i18n="nav.health.desc">BMI / TDEE / BMR / Body Fat / Pace / Pregnancy</span>
+              </span>
+              <span class="nav-item-indicator" aria-hidden="true"></span>
+            </button>
           </nav>
         </div>
 
@@ -132,6 +145,12 @@
               <path d="M6 15c2.5-6 5-6 7.5 0s5-4 6.5-8"></path>
             </svg>
             <span data-i18n="nav.graph.short">เขียนกราฟ</span>
+          </button>
+          <button type="button" class="nav-tab-btn" data-nav-page="health">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M20.84 4.61a5.5 5.5 0 0 0-7.78 0L12 5.67l-1.06-1.06a5.5 5.5 0 0 0-7.78 7.78l1.06 1.06L12 21.23l7.78-7.78 1.06-1.06a5.5 5.5 0 0 0 0-7.78z"></path>
+            </svg>
+            <span data-i18n="nav.health.short">แคลอรี่</span>
           </button>
         </nav>
       </div>
@@ -483,6 +502,25 @@
           </div>
         </div>
       </section>
+
+      <!-- Fitness & Health Calculators (9 Clean Clinical Calculators) -->
+      <section class="page-view page-health" id="page-health" data-page-panel="health" hidden>
+        <div class="health-shell">
+          <header class="health-tool-bar" role="group" data-i18n-aria="health.toolsLabel" aria-label="เลือกเครื่องมือคำนวณสุขภาพ">
+            <button type="button" class="health-tool-pill active" data-health-tool="bmi" aria-pressed="true" data-i18n="health.tool.bmi">BMI</button>
+            <button type="button" class="health-tool-pill" data-health-tool="tdee" aria-pressed="false" data-i18n="health.tool.tdee">แคลอรี่ (TDEE)</button>
+            <button type="button" class="health-tool-pill" data-health-tool="bmr" aria-pressed="false" data-i18n="health.tool.bmr">BMR</button>
+            <button type="button" class="health-tool-pill" data-health-tool="bodyfat" aria-pressed="false" data-i18n="health.tool.bodyfat">ไขมันร่างกาย</button>
+            <button type="button" class="health-tool-pill" data-health-tool="idealweight" aria-pressed="false" data-i18n="health.tool.idealweight">น้ำหนักเหมาะสม</button>
+            <button type="button" class="health-tool-pill" data-health-tool="pace" aria-pressed="false" data-i18n="health.tool.pace">เพซวิ่ง</button>
+            <button type="button" class="health-tool-pill" data-health-tool="pregnancy" aria-pressed="false" data-i18n="health.tool.pregnancy">อายุครรภ์</button>
+            <button type="button" class="health-tool-pill" data-health-tool="conception" aria-pressed="false" data-i18n="health.tool.conception">วันปฏิสนธิ</button>
+            <button type="button" class="health-tool-pill" data-health-tool="duedate" aria-pressed="false" data-i18n="health.tool.duedate">กำหนดคลอด</button>
+          </header>
+
+          <div class="health-workspace" id="health-workspace"></div>
+        </div>
+      </section>
     </div>
 
     <!-- Slide-over History Drawer -->
@@ -545,6 +583,8 @@
 
   <script src="preferences.js"></script>
   <script src="desmos-studio.js"></script>
+  <script src="health-engine.js"></script>
+  <script src="health-studio.js"></script>
   <script src="navigation.js"></script>
   <script src="math-engine.js"></script>
   <script src="app.js"></script>

@@ -7,7 +7,8 @@
 
   const PAGES = Object.freeze({
     calculator: Object.freeze({ id: 'calculator', panelId: 'page-calculator' }),
-    graph:      Object.freeze({ id: 'graph',      panelId: 'page-graph' })
+    graph:      Object.freeze({ id: 'graph',      panelId: 'page-graph' }),
+    health:     Object.freeze({ id: 'health',     panelId: 'page-health' })
   });
 
   const SWIPE_EDGE_PX = 28;
