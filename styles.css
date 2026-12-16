@@ -1016,10 +1016,18 @@ body {
   display: flex;
   justify-content: flex-start;
   pointer-events: none;
+  visibility: hidden;
+  transition: visibility 0s linear 0.24s;
 }
 
 .nav-drawer.open {
   pointer-events: auto;
+  visibility: visible;
+  transition: visibility 0s linear 0s;
+}
+
+.nav-drawer:not(.open) * {
+  pointer-events: none;
 }
 
 .nav-drawer-backdrop {
