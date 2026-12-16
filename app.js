@@ -1394,6 +1394,7 @@
 
     // Physical keyboard support (Desktop)
     window.addEventListener('keydown', (e) => {
+      if (window.AppNav && (window.AppNav.getActivePage() !== 'calculator' || window.AppNav.isNavOpen())) return;
       if (e.ctrlKey || e.metaKey || e.altKey) return;
 
       // Close drawer on Escape

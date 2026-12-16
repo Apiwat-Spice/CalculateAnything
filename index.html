@@ -10,7 +10,69 @@
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- Top-left Slide Navigation Tab Handle -->
+  <button type="button" class="nav-slide-tab" id="nav-slide-tab" aria-controls="nav-drawer" aria-expanded="false" aria-label="เปิดแถบเปลี่ยนหน้า">
+    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <line x1="4" y1="7" x2="14" y2="7"></line>
+      <line x1="4" y1="12" x2="14" y2="12"></line>
+      <line x1="4" y1="17" x2="14" y2="17"></line>
+      <polyline points="17 9 20 12 17 15"></polyline>
+    </svg>
+  </button>
+
+  <!-- Left Slide-out Navigation Drawer -->
+  <aside class="nav-drawer" id="nav-drawer" aria-hidden="true">
+    <div class="nav-drawer-backdrop"></div>
+    <div class="nav-drawer-panel" role="dialog" aria-label="เมนูเปลี่ยนหน้า">
+      <div class="nav-drawer-header">
+        <div class="nav-drawer-brand">
+          <span class="nav-drawer-title">CalculateAnything</span>
+          <span class="nav-drawer-sub">สลับโหมดเครื่องมือ</span>
+        </div>
+        <button type="button" class="drawer-close-btn" id="btn-close-nav" aria-label="ปิดแถบเปลี่ยนหน้า">✕</button>
+      </div>
+      <nav class="nav-list" aria-label="หน้าเครื่องมือ">
+        <button type="button" class="nav-item active" data-page="calculator" aria-current="page">
+          <span class="nav-item-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="2" width="16" height="20" rx="2"></rect>
+              <line x1="8" y1="6" x2="16" y2="6"></line>
+              <line x1="8" y1="11" x2="8.01" y2="11"></line>
+              <line x1="12" y1="11" x2="12.01" y2="11"></line>
+              <line x1="16" y1="11" x2="16.01" y2="11"></line>
+              <line x1="8" y1="15" x2="8.01" y2="15"></line>
+              <line x1="12" y1="15" x2="12.01" y2="15"></line>
+              <line x1="16" y1="15" x2="16.01" y2="15"></line>
+              <line x1="8" y1="19" x2="12" y2="19"></line>
+              <line x1="16" y1="19" x2="16.01" y2="19"></line>
+            </svg>
+          </span>
+          <span class="nav-item-copy">
+            <span class="nav-item-label">เครื่องคิดเลขวิทยาศาสตร์</span>
+            <span class="nav-item-desc">COMP / CMPLX / BASE-N / ELEC</span>
+          </span>
+          <span class="nav-item-indicator" aria-hidden="true"></span>
+        </button>
+
+        <button type="button" class="nav-item" data-page="graph">
+          <span class="nav-item-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"></path>
+              <path d="M6 15c2.5-6 5-6 7.5 0s5-4 6.5-8"></path>
+            </svg>
+          </span>
+          <span class="nav-item-copy">
+            <span class="nav-item-label">เขียนกราฟ (Desmos)</span>
+            <span class="nav-item-desc">Graphing Calculator ออนไลน์</span>
+          </span>
+          <span class="nav-item-indicator" aria-hidden="true"></span>
+        </button>
+      </nav>
+    </div>
+  </aside>
+
   <div class="app-shell">
+    <section class="page-view page-calculator active" id="page-calculator" data-page-panel="calculator">
     <main class="calculator" id="calculator" aria-label="CalculateAnything Scientific Calculator">
       <!-- Top Metallic Bezel & Branding -->
       <header class="calc-header">
@@ -307,6 +369,47 @@
         </div>
       </section>
     </main>
+    </section>
+
+    <section class="page-view page-graph" id="page-graph" data-page-panel="graph" hidden>
+      <div class="graph-shell">
+        <header class="graph-toolbar">
+          <div class="graph-toolbar-title">
+            <span class="graph-title-text">Graphing Calculator (Desmos)</span>
+          </div>
+          <div class="graph-toolbar-actions">
+            <button type="button" class="graph-action-btn" id="btn-reload-graph" title="โหลด Desmos ใหม่" aria-label="โหลด Desmos ใหม่">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="23 4 23 10 17 10"></polyline>
+                <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+              </svg>
+              <span>รีโหลด</span>
+            </button>
+            <a class="graph-action-btn" href="https://www.desmos.com/calculator" target="_blank" rel="noopener noreferrer" title="เปิด Desmos ในแท็บใหม่" aria-label="เปิด Desmos ในแท็บใหม่">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"></path>
+                <polyline points="15 3 21 3 21 9"></polyline>
+                <line x1="10" y1="14" x2="21" y2="3"></line>
+              </svg>
+              <span>เปิดแท็บใหม่</span>
+            </a>
+          </div>
+        </header>
+        <div class="graph-stage">
+          <div class="graph-loading" id="graph-loading" role="status" aria-live="polite">
+            <span class="graph-spinner" aria-hidden="true"></span>
+            <span>กำลังโหลด Desmos...</span>
+          </div>
+          <iframe
+            id="desmos-frame"
+            class="desmos-frame"
+            title="Desmos Graphing Calculator"
+            data-src="https://www.desmos.com/calculator"
+            allow="fullscreen; clipboard-read; clipboard-write"
+          ></iframe>
+        </div>
+      </div>
+    </section>
 
     <!-- Slide-over History Drawer -->
     <aside class="drawer hidden" id="history-drawer" aria-label="ประวัติการคำนวณ">
@@ -367,6 +470,7 @@
   </div>
 
   <script src="math-engine.js"></script>
+  <script src="navigation.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
