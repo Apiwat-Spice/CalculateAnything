@@ -132,6 +132,18 @@
     return Math.round((a.getTime() - b.getTime()) / MS_PER_DAY);
   }
 
+  function daysInUtcMonth(year, monthIndex) {
+    return new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate();
+  }
+
+  function addUtcMonthsClamped(date, monthsToAdd) {
+    const totalMonths = date.getUTCFullYear() * 12 + date.getUTCMonth() + monthsToAdd;
+    const year = Math.floor(totalMonths / 12);
+    const monthIndex = ((totalMonths % 12) + 12) % 12;
+    const day = Math.min(date.getUTCDate(), daysInUtcMonth(year, monthIndex));
+    return new Date(Date.UTC(year, monthIndex, day));
+  }
+
   function todayUtcDate() {
     const now = new Date();
     return new Date(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()));
@@ -592,10 +604,173 @@
     };
   }
 
+  function calcAge({ birthDateStr, asOfDateStr } = {}) {
+    const birthDate = parseUtcDate(birthDateStr);
+    if (!birthDate) return { error: 'invalidDate' };
+
+    const asOfDate = asOfDateStr ? parseUtcDate(asOfDateStr) : todayUtcDate();
+    if (!asOfDate) return { error: 'invalidDate' };
+
+    if (birthDate.getTime() > asOfDate.getTime()) {
+      return { error: 'birthInFuture' };
+    }
+
+    const by = birthDate.getUTCFullYear();
+    const bm = birthDate.getUTCMonth();
+    const bd = birthDate.getUTCDate();
+    const ty = asOfDate.getUTCFullYear();
+    const tm = asOfDate.getUTCMonth();
+
+    let totalMonths = (ty - by) * 12 + (tm - bm);
+    let anchor = addUtcMonthsClamped(birthDate, totalMonths);
+    if (anchor.getTime() > asOfDate.getTime()) {
+      totalMonths -= 1;
+      anchor = addUtcMonthsClamped(birthDate, totalMonths);
+    }
+
+    const years = Math.floor(totalMonths / 12);
+    const months = totalMonths % 12;
+    const days = diffUtcDays(asOfDate, anchor);
+    const totalDays = diffUtcDays(asOfDate, birthDate);
+    const totalWeeks = Math.floor(totalDays / 7);
+    const remainingDaysAfterWeeks = totalDays % 7;
+    const totalHours = totalDays * 24;
+
+    const thisYearBday = new Date(Date.UTC(ty, bm, Math.min(bd, daysInUtcMonth(ty, bm))));
+    let isBirthdayToday = false;
+    let nextBirthday;
+    if (thisYearBday.getTime() === asOfDate.getTime()) {
+      isBirthdayToday = true;
+      nextBirthday = thisYearBday;
+    } else if (thisYearBday.getTime() > asOfDate.getTime()) {
+      nextBirthday = thisYearBday;
+    } else {
+      const nextYear = ty + 1;
+      nextBirthday = new Date(Date.UTC(nextYear, bm, Math.min(bd, daysInUtcMonth(nextYear, bm))));
+    }
+    const daysUntilNextBirthday = diffUtcDays(nextBirthday, asOfDate);
+
+    return {
+      birthDate: formatUtcDate(birthDate),
+      asOfDate: formatUtcDate(asOfDate),
+      years,
+      months,
+      days,
+      totalMonths,
+      totalWeeks,
+      remainingDaysAfterWeeks,
+      totalDays,
+      totalHours,
+      nextBirthdayDate: formatUtcDate(nextBirthday),
+      daysUntilNextBirthday,
+      isBirthdayToday
+    };
+  }
+
+  const MACRO_PRESETS = Object.freeze({
+    balanced:    Object.freeze({ proteinPct: 30, carbsPct: 40, fatPct: 30 }),
+    highProtein: Object.freeze({ proteinPct: 35, carbsPct: 40, fatPct: 25 }),
+    lowCarb:     Object.freeze({ proteinPct: 35, carbsPct: 20, fatPct: 45 }),
+    keto:        Object.freeze({ proteinPct: 25, carbsPct: 5,  fatPct: 70 })
+  });
+
+  function calcMacros({ calories, preset = 'balanced', proteinPct, carbsPct, fatPct } = {}) {
+    if (!isPositive(calories)) return { error: 'invalidInput' };
+    let p;
+    let c;
+    let f;
+    if (preset === 'custom') {
+      if (!isFiniteNum(proteinPct) || !isFiniteNum(carbsPct) || !isFiniteNum(fatPct)) {
+        return { error: 'invalidInput' };
+      }
+      if (proteinPct < 0 || carbsPct < 0 || fatPct < 0) return { error: 'invalidInput' };
+      const sum = proteinPct + carbsPct + fatPct;
+      if (Math.abs(sum - 100) > 0.5) return { error: 'macroSumNot100' };
+      p = proteinPct;
+      c = carbsPct;
+      f = fatPct;
+    } else {
+      const cfg = MACRO_PRESETS[preset] || MACRO_PRESETS.balanced;
+      p = cfg.proteinPct;
+      c = cfg.carbsPct;
+      f = cfg.fatPct;
+    }
+
+    const proteinKcal = calories * (p / 100);
+    const carbsKcal = calories * (c / 100);
+    const fatKcal = calories * (f / 100);
+    return {
+      calories,
+      preset,
+      proteinPct: p,
+      carbsPct: c,
+      fatPct: f,
+      proteinGrams: proteinKcal / 4,
+      carbsGrams: carbsKcal / 4,
+      fatGrams: fatKcal / 9,
+      proteinKcal,
+      carbsKcal,
+      fatKcal
+    };
+  }
+
+  function calcWater({ weightKg, exerciseMin = 0, climate = 'normal' } = {}) {
+    if (!isPositive(weightKg) || !isFiniteNum(exerciseMin) || exerciseMin < 0) {
+      return { error: 'invalidInput' };
+    }
+    const baseMl = weightKg * 33;
+    const exerciseMl = (exerciseMin / 30) * 350;
+    const climateMl = climate === 'hot' ? 500 : (climate === 'warm' ? 250 : 0);
+    const totalMl = baseMl + exerciseMl + climateMl;
+    return {
+      baseMl,
+      exerciseMl,
+      climateMl,
+      totalMl,
+      liters: totalMl / 1000,
+      glasses250: Math.ceil(totalMl / 250),
+      bottles600: totalMl / 600
+    };
+  }
+
+  function calcSleep({ mode = 'wakeAt', hour = 7, minute = 0, fallAsleepMin = 15 } = {}) {
+    if (
+      !isFiniteNum(hour) || hour < 0 || hour > 23 ||
+      !isFiniteNum(minute) || minute < 0 || minute > 59 ||
+      !isFiniteNum(fallAsleepMin) || fallAsleepMin < 0 || fallAsleepMin > 90
+    ) {
+      return { error: 'invalidInput' };
+    }
+    const baseMinutes = Math.trunc(hour) * 60 + Math.trunc(minute);
+    const latency = Math.trunc(fallAsleepMin);
+    const cycleCounts = [6, 5, 4, 3];
+    const suggestions = cycleCounts.map((cycles) => {
+      const sleepMin = cycles * 90;
+      const delta = mode === 'sleepAt' ? (sleepMin + latency) : -(sleepMin + latency);
+      const targetMin = ((baseMinutes + delta) % 1440 + 1440) % 1440;
+      const th = Math.floor(targetMin / 60);
+      const tm = targetMin % 60;
+      const quality = cycles >= 5 ? 'optimal' : (cycles === 4 ? 'good' : 'short');
+      return {
+        cycles,
+        hours: sleepMin / 60,
+        time: `${pad2(th)}:${pad2(tm)}`,
+        quality
+      };
+    });
+    return {
+      mode,
+      inputTime: `${pad2(Math.trunc(hour))}:${pad2(Math.trunc(minute))}`,
+      fallAsleepMin: latency,
+      suggestions
+    };
+  }
+
   const HealthEngine = Object.freeze({
     KM_PER_MILE,
     ACTIVITY_LEVELS,
     RACE_DISTANCES,
+    MACRO_PRESETS,
     lbToKg,
     kgToLb,
     ftInToCm,
@@ -615,7 +790,11 @@
     calcPace,
     calcPregnancy,
     calcConception,
-    calcDueDate
+    calcDueDate,
+    calcAge,
+    calcMacros,
+    calcWater,
+    calcSleep
   });
 
   if (typeof module !== 'undefined' && module.exports) {

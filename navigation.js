@@ -8,7 +8,11 @@
   const PAGES = Object.freeze({
     calculator: Object.freeze({ id: 'calculator', panelId: 'page-calculator' }),
     graph:      Object.freeze({ id: 'graph',      panelId: 'page-graph' }),
-    health:     Object.freeze({ id: 'health',     panelId: 'page-health' })
+    health:     Object.freeze({ id: 'health',     panelId: 'page-health' }),
+    pregnancy:  Object.freeze({ id: 'pregnancy',  panelId: 'page-pregnancy' }),
+    finance:    Object.freeze({ id: 'finance',    panelId: 'page-finance' }),
+    everyday:   Object.freeze({ id: 'everyday',   panelId: 'page-everyday' }),
+    study:      Object.freeze({ id: 'study',      panelId: 'page-study' })
   });
 
   const SWIPE_EDGE_PX = 28;
@@ -67,6 +71,10 @@
 
     syncButtonGroup(els.drawerButtons, 'page');
     syncButtonGroup(els.navbarButtons, 'navPage');
+    const activeTab = els.navbarButtons.find((btn) => btn.dataset.navPage === state.activePage);
+    if (activeTab && typeof activeTab.scrollIntoView === 'function') {
+      activeTab.scrollIntoView({ behavior: 'smooth', inline: 'nearest', block: 'nearest' });
+    }
   }
 
   function openNav() {

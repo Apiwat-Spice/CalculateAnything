@@ -10,15 +10,21 @@
     bmi:         Object.freeze({ id: 'bmi',         i18nKey: 'health.tool.bmi' }),
     tdee:        Object.freeze({ id: 'tdee',        i18nKey: 'health.tool.tdee' }),
     bmr:         Object.freeze({ id: 'bmr',         i18nKey: 'health.tool.bmr' }),
+    macros:      Object.freeze({ id: 'macros',      i18nKey: 'health.tool.macros' }),
+    water:       Object.freeze({ id: 'water',       i18nKey: 'health.tool.water' }),
+    sleep:       Object.freeze({ id: 'sleep',       i18nKey: 'health.tool.sleep' }),
     bodyfat:     Object.freeze({ id: 'bodyfat',     i18nKey: 'health.tool.bodyfat' }),
     idealweight: Object.freeze({ id: 'idealweight', i18nKey: 'health.tool.idealweight' }),
-    pace:        Object.freeze({ id: 'pace',        i18nKey: 'health.tool.pace' }),
+    pace:        Object.freeze({ id: 'pace',        i18nKey: 'health.tool.pace' })
+  });
+
+  const PREG_TOOLS = Object.freeze({
     pregnancy:   Object.freeze({ id: 'pregnancy',   i18nKey: 'health.tool.pregnancy' }),
     conception:  Object.freeze({ id: 'conception',  i18nKey: 'health.tool.conception' }),
     duedate:     Object.freeze({ id: 'duedate',     i18nKey: 'health.tool.duedate' })
   });
 
-  const UNIT_TOOLS = new Set(['bmi', 'tdee', 'bmr', 'bodyfat', 'idealweight']);
+  const UNIT_TOOLS = new Set(['bmi', 'tdee', 'bmr', 'water', 'bodyfat', 'idealweight']);
 
   const E = window.HealthEngine;
 
@@ -115,6 +121,23 @@
         formula: 'mifflin',
         bodyFatPct: 18
       },
+      macros: {
+        calories: 2200,
+        preset: 'balanced',
+        proteinPct: 30,
+        carbsPct: 40,
+        fatPct: 30
+      },
+      water: {
+        weightKg: 65,
+        exerciseMin: 30,
+        climate: 'warm'
+      },
+      sleep: {
+        mode: 'wakeAt',
+        timeStr: '06:30',
+        fallAsleepMin: 15
+      },
       bodyfat: {
         gender: 'male',
         age: 28,
@@ -166,17 +189,24 @@
 
   const state = {
     activeTool: 'bmi',
+    activePregTool: 'pregnancy',
     unit: 'metric',
     inputs: createDefaults()
   };
 
   const els = {
     toolButtons: Array.from(document.querySelectorAll('[data-health-tool]')),
-    workspace: document.getElementById('health-workspace')
+    pregButtons: Array.from(document.querySelectorAll('[data-preg-tool]')),
+    workspace: document.getElementById('health-workspace'),
+    pregWorkspace: document.getElementById('pregnancy-workspace')
   };
 
   function isValidTool(toolId) {
     return Object.prototype.hasOwnProperty.call(HEALTH_TOOLS, toolId);
+  }
+
+  function isValidPregTool(toolId) {
+    return Object.prototype.hasOwnProperty.call(PREG_TOOLS, toolId);
   }
 
   function syncToolButtons() {
@@ -185,10 +215,15 @@
       btn.classList.toggle('active', active);
       btn.setAttribute('aria-pressed', String(active));
     });
+    els.pregButtons.forEach((btn) => {
+      const active = btn.dataset.pregTool === state.activePregTool;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', String(active));
+    });
   }
 
-  function renderUnitToggle() {
-    if (!UNIT_TOOLS.has(state.activeTool)) return '';
+  function renderUnitToggle(toolId) {
+    if (!UNIT_TOOLS.has(toolId)) return '';
     return `
       <div class="health-seg-group" role="group" aria-label="Units">
         <button type="button" class="health-seg-btn ${state.unit === 'metric' ? 'active' : ''}" data-health-unit="metric" aria-pressed="${state.unit === 'metric'}">${esc(t('health.unit.metric'))}</button>
@@ -332,6 +367,82 @@
         ${renderWeightField(inp.weightKg)}
         ${renderHeightField(inp.heightCm)}
         ${renderFormulaFields(inp)}
+      `;
+    }
+
+    if (toolId === 'macros') {
+      return `
+        <label class="health-field">
+          <span class="health-label">${esc(t('health.macros.calories'))}</span>
+          <input class="health-input" type="number" step="50" min="500" max="10000" data-field="calories" value="${safeNumAttr(inp.calories)}">
+        </label>
+        <label class="health-field">
+          <span class="health-label">${esc(t('health.macros.preset'))}</span>
+          <select class="health-select" data-field="preset" data-structural="true">
+            <option value="balanced" ${inp.preset === 'balanced' ? 'selected' : ''}>${esc(t('health.macros.preset.balanced'))}</option>
+            <option value="highProtein" ${inp.preset === 'highProtein' ? 'selected' : ''}>${esc(t('health.macros.preset.highProtein'))}</option>
+            <option value="lowCarb" ${inp.preset === 'lowCarb' ? 'selected' : ''}>${esc(t('health.macros.preset.lowCarb'))}</option>
+            <option value="keto" ${inp.preset === 'keto' ? 'selected' : ''}>${esc(t('health.macros.preset.keto'))}</option>
+            <option value="custom" ${inp.preset === 'custom' ? 'selected' : ''}>${esc(t('health.macros.preset.custom'))}</option>
+          </select>
+        </label>
+        ${inp.preset === 'custom' ? `
+          <div class="health-split-row health-split-3">
+            <label class="health-field">
+              <span class="health-label">${esc(t('health.macros.protein'))} %</span>
+              <input class="health-input" type="number" step="1" min="0" max="100" data-field="proteinPct" value="${safeNumAttr(inp.proteinPct)}">
+            </label>
+            <label class="health-field">
+              <span class="health-label">${esc(t('health.macros.carbs'))} %</span>
+              <input class="health-input" type="number" step="1" min="0" max="100" data-field="carbsPct" value="${safeNumAttr(inp.carbsPct)}">
+            </label>
+            <label class="health-field">
+              <span class="health-label">${esc(t('health.macros.fat'))} %</span>
+              <input class="health-input" type="number" step="1" min="0" max="100" data-field="fatPct" value="${safeNumAttr(inp.fatPct)}">
+            </label>
+          </div>
+        ` : ''}
+      `;
+    }
+
+    if (toolId === 'water') {
+      return `
+        ${renderWeightField(inp.weightKg)}
+        <label class="health-field">
+          <span class="health-label">${esc(t('health.water.exercise'))}</span>
+          <input class="health-input" type="number" step="5" min="0" max="480" data-field="exerciseMin" value="${safeNumAttr(inp.exerciseMin)}">
+        </label>
+        <label class="health-field">
+          <span class="health-label">${esc(t('health.water.climate'))}</span>
+          <select class="health-select" data-field="climate">
+            <option value="normal" ${inp.climate === 'normal' ? 'selected' : ''}>${esc(t('health.water.climate.normal'))}</option>
+            <option value="warm" ${inp.climate === 'warm' ? 'selected' : ''}>${esc(t('health.water.climate.warm'))}</option>
+            <option value="hot" ${inp.climate === 'hot' ? 'selected' : ''}>${esc(t('health.water.climate.hot'))}</option>
+          </select>
+        </label>
+      `;
+    }
+
+    if (toolId === 'sleep') {
+      return `
+        <div class="health-field">
+          <span class="health-label">${esc(t('health.sleep.mode'))}</span>
+          <select class="health-select" data-field="mode">
+            <option value="wakeAt" ${inp.mode === 'wakeAt' ? 'selected' : ''}>${esc(t('health.sleep.mode.wakeAt'))}</option>
+            <option value="sleepAt" ${inp.mode === 'sleepAt' ? 'selected' : ''}>${esc(t('health.sleep.mode.sleepAt'))}</option>
+          </select>
+        </div>
+        <div class="health-field">
+          <span class="health-label">${esc(t('health.sleep.time'))}</span>
+          <input class="health-input" type="time" data-field="timeStr" value="${esc(inp.timeStr)}">
+          <div class="health-preset-row">
+            <button type="button" class="health-preset-btn" data-sleep-now="true">${esc(t('health.sleep.setNow'))}</button>
+          </div>
+        </div>
+        <label class="health-field">
+          <span class="health-label">${esc(t('health.sleep.latency'))}</span>
+          <input class="health-input" type="number" step="1" min="0" max="90" data-field="fallAsleepMin" value="${safeNumAttr(inp.fallAsleepMin)}">
+        </label>
       `;
     }
 
@@ -643,6 +754,114 @@
       `;
     }
 
+    if (toolId === 'macros') {
+      const res = E.calcMacros({
+        calories: inp.calories,
+        preset: inp.preset,
+        proteinPct: inp.proteinPct,
+        carbsPct: inp.carbsPct,
+        fatPct: inp.fatPct
+      });
+      if (res.error) return renderError(res.error);
+      return `
+        <div class="health-hero">
+          <div class="health-hero-top">
+            <span class="health-hero-label">${esc(t('health.macros.dailyTarget'))}</span>
+            <span class="health-badge health-badge-good">${res.proteinPct}% / ${res.carbsPct}% / ${res.fatPct}%</span>
+          </div>
+          <div class="health-hero-value">${fmtInt(res.calories)} <span class="health-hero-unit">${esc(t('health.unit.kcalDay'))}</span></div>
+          <div class="macro-bar" aria-hidden="true">
+            <span class="macro-seg-p" style="width:${res.proteinPct}%"></span>
+            <span class="macro-seg-c" style="width:${res.carbsPct}%"></span>
+            <span class="macro-seg-f" style="width:${res.fatPct}%"></span>
+          </div>
+        </div>
+        <div class="health-stat-grid">
+          <div class="health-stat-card">
+            <span class="health-stat-label">${esc(t('health.macros.protein'))} (${res.proteinPct}%)</span>
+            <span class="health-stat-val">${fmtInt(res.proteinGrams)} ${esc(t('health.macros.grams'))}</span>
+          </div>
+          <div class="health-stat-card">
+            <span class="health-stat-label">${esc(t('health.macros.carbs'))} (${res.carbsPct}%)</span>
+            <span class="health-stat-val">${fmtInt(res.carbsGrams)} ${esc(t('health.macros.grams'))}</span>
+          </div>
+          <div class="health-stat-card health-stat-wide">
+            <span class="health-stat-label">${esc(t('health.macros.fat'))} (${res.fatPct}%)</span>
+            <span class="health-stat-val">${fmtInt(res.fatGrams)} ${esc(t('health.macros.grams'))} (${fmtInt(res.fatKcal)} kcal)</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (toolId === 'water') {
+      const res = E.calcWater({
+        weightKg: inp.weightKg,
+        exerciseMin: inp.exerciseMin,
+        climate: inp.climate
+      });
+      if (res.error) return renderError(res.error);
+      return `
+        <div class="health-hero">
+          <div class="health-hero-top">
+            <span class="health-hero-label">${esc(t('health.water.recommended'))}</span>
+            <span class="health-badge health-badge-good">${fmtInt(res.totalMl)} ${esc(t('health.water.ml'))}</span>
+          </div>
+          <div class="health-hero-value">${fmtNum(res.liters, 2)} <span class="health-hero-unit">${esc(t('health.water.liters'))}</span></div>
+        </div>
+        <div class="health-stat-grid">
+          <div class="health-stat-card">
+            <span class="health-stat-label">${esc(t('health.water.glasses'))}</span>
+            <span class="health-stat-val">≈ ${fmtInt(res.glasses250)}</span>
+          </div>
+          <div class="health-stat-card">
+            <span class="health-stat-label">${esc(t('health.water.bottles'))}</span>
+            <span class="health-stat-val">≈ ${fmtNum(res.bottles600, 1)}</span>
+          </div>
+          <div class="health-stat-card">
+            <span class="health-stat-label">${esc(t('health.water.base'))}</span>
+            <span class="health-stat-val">${fmtInt(res.baseMl)} ${esc(t('health.water.ml'))}</span>
+          </div>
+          <div class="health-stat-card">
+            <span class="health-stat-label">${esc(t('health.water.extra'))}</span>
+            <span class="health-stat-val">+${fmtInt(res.exerciseMl + res.climateMl)} ${esc(t('health.water.ml'))}</span>
+          </div>
+        </div>
+      `;
+    }
+
+    if (toolId === 'sleep') {
+      const parts = String(inp.timeStr || '').split(':');
+      const hour = Number(parts[0]);
+      const minute = Number(parts[1]);
+      const res = E.calcSleep({
+        mode: inp.mode,
+        hour,
+        minute,
+        fallAsleepMin: inp.fallAsleepMin
+      });
+      if (res.error) return renderError(res.error);
+      const heading = inp.mode === 'sleepAt' ? t('health.sleep.headingSleep') : t('health.sleep.headingWake');
+      return `
+        <div class="health-hero">
+          <div class="health-hero-top">
+            <span class="health-hero-label">${esc(heading)}</span>
+            <span class="health-badge health-badge-good">${esc(res.inputTime)}</span>
+          </div>
+          <div class="sleep-grid">
+            ${res.suggestions.map((s) => `
+              <div class="sleep-card ${s.quality === 'optimal' ? 'sleep-card-optimal' : ''}">
+                <span class="sleep-time">${esc(s.time)}</span>
+                <div class="sleep-meta">
+                  <span>${s.cycles} ${esc(t('health.sleep.cycles'))} (${fmtNum(s.hours, 1)} ${esc(t('health.sleep.hoursUnit'))})</span>
+                  <span class="health-badge health-badge-${s.quality === 'optimal' ? 'good' : (s.quality === 'good' ? 'warn' : 'alert')}">${esc(t(`health.sleep.tier.${s.quality}`))}</span>
+                </div>
+              </div>
+            `).join('')}
+          </div>
+        </div>
+      `;
+    }
+
     if (toolId === 'bodyfat') {
       const res = E.calcBodyFat({
         gender: inp.gender,
@@ -930,28 +1149,28 @@
     return '';
   }
 
-  function renderResultsOnly() {
-    const out = document.getElementById('health-results');
+  function renderResultsOnlyFor(wsEl, toolId) {
+    if (!wsEl) return;
+    const out = wsEl.querySelector('[data-results-box]');
     if (out) {
-      out.innerHTML = renderResults(state.activeTool);
+      out.innerHTML = renderResults(toolId);
     }
   }
 
-  function renderWorkspace() {
-    if (!els.workspace) return;
-    const toolId = state.activeTool;
-    els.workspace.innerHTML = `
+  function renderWorkspaceInto(wsEl, toolId) {
+    if (!wsEl) return;
+    wsEl.innerHTML = `
       <div class="health-header">
         <div class="health-header-left">
           <h2 class="health-title">${esc(t(`health.title.${toolId}`))}</h2>
         </div>
         <div class="health-header-actions">
-          ${renderUnitToggle()}
+          ${renderUnitToggle(toolId)}
           <button type="button" class="health-reset-btn" data-health-reset="true">${esc(t('health.btn.reset'))}</button>
         </div>
       </div>
       <div class="health-grid">
-        <form class="health-card health-form-card" id="health-form" novalidate>
+        <form class="health-card health-form-card" data-studio-form="true" novalidate>
           <div class="health-card-head">${esc(t('health.section.inputs'))}</div>
           <div class="health-fields">
             ${renderFormFields(toolId)}
@@ -960,7 +1179,7 @@
         </form>
         <div class="health-card health-result-card">
           <div class="health-card-head">${esc(t('health.section.results'))}</div>
-          <div class="health-results" id="health-results" aria-live="polite">
+          <div class="health-results" data-results-box="true" aria-live="polite">
             ${renderResults(toolId)}
           </div>
         </div>
@@ -968,13 +1187,18 @@
     `;
   }
 
+  function renderAllWorkspaces() {
+    renderWorkspaceInto(els.workspace, state.activeTool);
+    renderWorkspaceInto(els.pregWorkspace, state.activePregTool);
+  }
+
   function readNumericInput(el) {
     const v = parseFloat(el.value);
     return Number.isFinite(v) ? v : NaN;
   }
 
-  function applyFieldChange(field, el) {
-    const inp = state.inputs[state.activeTool];
+  function applyFieldChange(wsEl, toolId, field, el) {
+    const inp = state.inputs[toolId];
     if (!inp) return;
 
     if (field === 'weightLb') {
@@ -984,8 +1208,8 @@
     }
 
     if (field === 'heightFt' || field === 'heightIn') {
-      const ftEl = els.workspace.querySelector('[data-field="heightFt"]');
-      const inEl = els.workspace.querySelector('[data-field="heightIn"]');
+      const ftEl = wsEl.querySelector('[data-field="heightFt"]');
+      const inEl = wsEl.querySelector('[data-field="heightIn"]');
       const ft = ftEl ? readNumericInput(ftEl) : 0;
       const inches = inEl ? readNumericInput(inEl) : 0;
       inp.heightCm = (Number.isFinite(ft) && Number.isFinite(inches))
@@ -1006,7 +1230,11 @@
       field === 'basis' ||
       field === 'dateStr' ||
       field === 'distanceUnit' ||
-      field === 'paceUnit'
+      field === 'paceUnit' ||
+      field === 'preset' ||
+      field === 'climate' ||
+      field === 'mode' ||
+      field === 'timeStr'
     ) {
       inp[field] = el.value;
       return;
@@ -1016,10 +1244,16 @@
   }
 
   function setTool(toolId) {
+    if (isValidPregTool(toolId)) {
+      state.activePregTool = toolId;
+      syncToolButtons();
+      renderWorkspaceInto(els.pregWorkspace, state.activePregTool);
+      return true;
+    }
     if (!isValidTool(toolId)) return false;
     state.activeTool = toolId;
     syncToolButtons();
-    renderWorkspace();
+    renderWorkspaceInto(els.workspace, state.activeTool);
     return true;
   }
 
@@ -1027,13 +1261,93 @@
     if (unit !== 'metric' && unit !== 'us') return false;
     if (state.unit === unit) return true;
     state.unit = unit;
-    renderWorkspace();
+    renderAllWorkspaces();
     return true;
   }
 
   function recalculate() {
-    renderResultsOnly();
+    renderResultsOnlyFor(els.workspace, state.activeTool);
+    renderResultsOnlyFor(els.pregWorkspace, state.activePregTool);
     return true;
+  }
+
+  function bindWorkspaceEvents(wsEl, getToolId) {
+    if (!wsEl) return;
+
+    wsEl.addEventListener('click', (e) => {
+      const toolId = getToolId();
+
+      const unitBtn = e.target.closest('[data-health-unit]');
+      if (unitBtn) {
+        setUnit(unitBtn.dataset.healthUnit);
+        return;
+      }
+
+      const resetBtn = e.target.closest('[data-health-reset]');
+      if (resetBtn) {
+        state.inputs[toolId] = createDefaults()[toolId];
+        renderWorkspaceInto(wsEl, toolId);
+        return;
+      }
+
+      const fieldBtn = e.target.closest('[data-field-btn]');
+      if (fieldBtn) {
+        const inp = state.inputs[toolId];
+        const key = fieldBtn.dataset.fieldBtn;
+        const rawVal = fieldBtn.dataset.fieldVal;
+        inp[key] = key === 'ivfDay' ? Number(rawVal) : rawVal;
+        renderWorkspaceInto(wsEl, toolId);
+        return;
+      }
+
+      const presetBtn = e.target.closest('[data-pace-preset]');
+      if (presetBtn) {
+        const km = parseFloat(presetBtn.dataset.pacePreset);
+        const inp = state.inputs.pace;
+        inp.distance = inp.distanceUnit === 'mi'
+          ? Math.round((km / E.KM_PER_MILE) * 100) / 100
+          : km;
+        renderWorkspaceInto(wsEl, toolId);
+        return;
+      }
+
+      const nowBtn = e.target.closest('[data-sleep-now]');
+      if (nowBtn) {
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        state.inputs.sleep.mode = 'sleepAt';
+        state.inputs.sleep.timeStr = `${hh}:${mm}`;
+        renderWorkspaceInto(wsEl, toolId);
+      }
+    });
+
+    wsEl.addEventListener('input', (e) => {
+      const target = e.target.closest('[data-field]');
+      if (!target) return;
+      const toolId = getToolId();
+      applyFieldChange(wsEl, toolId, target.dataset.field, target);
+      renderResultsOnlyFor(wsEl, toolId);
+    });
+
+    wsEl.addEventListener('change', (e) => {
+      const target = e.target.closest('[data-field]');
+      if (!target) return;
+      const toolId = getToolId();
+      applyFieldChange(wsEl, toolId, target.dataset.field, target);
+      if (target.dataset.structural === 'true') {
+        renderWorkspaceInto(wsEl, toolId);
+      } else {
+        renderResultsOnlyFor(wsEl, toolId);
+      }
+    });
+
+    wsEl.addEventListener('submit', (e) => {
+      if (e.target && e.target.dataset && e.target.dataset.studioForm === 'true') {
+        e.preventDefault();
+        renderResultsOnlyFor(wsEl, getToolId());
+      }
+    });
   }
 
   function bindEvents() {
@@ -1043,76 +1357,25 @@
       });
     });
 
-    if (els.workspace) {
-      els.workspace.addEventListener('click', (e) => {
-        const unitBtn = e.target.closest('[data-health-unit]');
-        if (unitBtn) {
-          setUnit(unitBtn.dataset.healthUnit);
-          return;
-        }
-
-        const resetBtn = e.target.closest('[data-health-reset]');
-        if (resetBtn) {
-          state.inputs[state.activeTool] = createDefaults()[state.activeTool];
-          renderWorkspace();
-          return;
-        }
-
-        const fieldBtn = e.target.closest('[data-field-btn]');
-        if (fieldBtn) {
-          const inp = state.inputs[state.activeTool];
-          const key = fieldBtn.dataset.fieldBtn;
-          const rawVal = fieldBtn.dataset.fieldVal;
-          inp[key] = key === 'ivfDay' ? Number(rawVal) : rawVal;
-          renderWorkspace();
-          return;
-        }
-
-        const presetBtn = e.target.closest('[data-pace-preset]');
-        if (presetBtn) {
-          const km = parseFloat(presetBtn.dataset.pacePreset);
-          const inp = state.inputs.pace;
-          inp.distance = inp.distanceUnit === 'mi'
-            ? Math.round((km / E.KM_PER_MILE) * 100) / 100
-            : km;
-          renderWorkspace();
-        }
+    els.pregButtons.forEach((btn) => {
+      btn.addEventListener('click', () => {
+        setTool(btn.dataset.pregTool);
       });
+    });
 
-      els.workspace.addEventListener('input', (e) => {
-        const target = e.target.closest('[data-field]');
-        if (!target) return;
-        applyFieldChange(target.dataset.field, target);
-        renderResultsOnly();
-      });
-
-      els.workspace.addEventListener('change', (e) => {
-        const target = e.target.closest('[data-field]');
-        if (!target) return;
-        applyFieldChange(target.dataset.field, target);
-        if (target.dataset.structural === 'true') {
-          renderWorkspace();
-        } else {
-          renderResultsOnly();
-        }
-      });
-
-      els.workspace.addEventListener('submit', (e) => {
-        if (e.target && e.target.id === 'health-form') {
-          e.preventDefault();
-          renderResultsOnly();
-        }
-      });
-    }
+    bindWorkspaceEvents(els.workspace, () => state.activeTool);
+    bindWorkspaceEvents(els.pregWorkspace, () => state.activePregTool);
 
     window.addEventListener('app:langchange', () => {
-      renderWorkspace();
+      renderAllWorkspaces();
     });
   }
 
   window.HealthStudio = Object.freeze({
     HEALTH_TOOLS,
+    PREG_TOOLS,
     getTool: () => state.activeTool,
+    getPregTool: () => state.activePregTool,
     setTool,
     getUnit: () => state.unit,
     setUnit,
@@ -1120,6 +1383,6 @@
   });
 
   syncToolButtons();
-  renderWorkspace();
+  renderAllWorkspaces();
   bindEvents();
 })();

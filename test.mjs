@@ -9,6 +9,8 @@ const files = {
   desmos: fs.readFileSync(new URL('./desmos-studio.js', import.meta.url), 'utf8'),
   healthEngine: fs.readFileSync(new URL('./health-engine.js', import.meta.url), 'utf8'),
   healthStudio: fs.readFileSync(new URL('./health-studio.js', import.meta.url), 'utf8'),
+  toolsEngine: fs.readFileSync(new URL('./tools-engine.js', import.meta.url), 'utf8'),
+  toolsStudio: fs.readFileSync(new URL('./tools-studio.js', import.meta.url), 'utf8'),
   nav: fs.readFileSync(new URL('./navigation.js', import.meta.url), 'utf8'),
   engine: fs.readFileSync(new URL('./math-engine.js', import.meta.url), 'utf8'),
   app: fs.readFileSync(new URL('./app.js', import.meta.url), 'utf8')
@@ -147,6 +149,169 @@ test('HealthEngine Pregnancy, Conception, and Due Date (UTC DST-safe)', () => {
   assert.equal(dueUs.dueDate, '2026-10-08');
 });
 
+test('HealthEngine Age calculator handles exact years/months/days, leap years, and month-end dates', () => {
+  const std = H.calcAge({ birthDateStr: '2000-05-15', asOfDateStr: '2026-12-19' });
+  assert.equal(std.years, 26);
+  assert.equal(std.months, 7);
+  assert.equal(std.days, 4);
+  assert.equal(std.totalMonths, 319);
+  assert.equal(std.isBirthdayToday, false);
+  assert.equal(std.nextBirthdayDate, '2027-05-15');
+  assert.equal(std.daysUntilNextBirthday, 147);
+
+  const bday = H.calcAge({ birthDateStr: '1995-12-19', asOfDateStr: '2026-12-19' });
+  assert.equal(bday.years, 31);
+  assert.equal(bday.months, 0);
+  assert.equal(bday.days, 0);
+  assert.equal(bday.isBirthdayToday, true);
+  assert.equal(bday.daysUntilNextBirthday, 0);
+
+  const monthEnd = H.calcAge({ birthDateStr: '2023-01-31', asOfDateStr: '2023-03-01' });
+  assert.equal(monthEnd.years, 0);
+  assert.equal(monthEnd.months, 1);
+  assert.equal(monthEnd.days, 1);
+
+  const leapNon = H.calcAge({ birthDateStr: '2024-02-29', asOfDateStr: '2025-02-28' });
+  assert.equal(leapNon.years, 1);
+  assert.equal(leapNon.months, 0);
+  assert.equal(leapNon.days, 0);
+
+  const leapBefore = H.calcAge({ birthDateStr: '2024-02-29', asOfDateStr: '2028-02-28' });
+  assert.equal(leapBefore.years, 3);
+  assert.equal(leapBefore.months, 11);
+  assert.equal(leapBefore.days, 30);
+
+  const future = H.calcAge({ birthDateStr: '2030-01-01', asOfDateStr: '2026-12-19' });
+  assert.equal(future.error, 'birthInFuture');
+});
+
+test('HealthEngine Macros, Daily Water Intake, and 90-min Sleep Cycle', () => {
+  const mac = H.calcMacros({ calories: 2000, preset: 'balanced' });
+  assert.equal(mac.proteinGrams, 150);
+  assert.equal(mac.carbsGrams, 200);
+  assert.ok(Math.abs(mac.fatGrams - 600 / 9) < 1e-6);
+  assert.equal(H.calcMacros({ calories: 2000, preset: 'custom', proteinPct: 50, carbsPct: 50, fatPct: 10 }).error, 'macroSumNot100');
+
+  const water = H.calcWater({ weightKg: 60, exerciseMin: 30, climate: 'hot' });
+  assert.equal(water.totalMl, 60 * 33 + 350 + 500);
+
+  const sleep = H.calcSleep({ mode: 'wakeAt', hour: 6, minute: 30, fallAsleepMin: 15 });
+  assert.equal(sleep.suggestions.length, 4);
+  assert.equal(sleep.suggestions[0].time, '21:15'); // 6 cycles (9h) + 15m before 06:30
+  assert.equal(sleep.suggestions[1].time, '22:45'); // 5 cycles (7.5h) + 15m before 06:30
+});
+
+// 2b. ToolsEngine tests (Finance, Everyday, Study & Engineering)
+const toolsCtx = vm.createContext({ Math, Number, String, Array, Object, Date, Error, parseFloat, parseInt, isFinite });
+vm.runInContext(files.toolsEngine, toolsCtx);
+const TE = toolsCtx.ToolsEngine;
+
+test('ToolsEngine Finance: Loan (effective & flat), VAT/WHT, DCA, Split Bill, Thai Tax', () => {
+  const eff = TE.calcLoan({ principal: 1000000, downPayment: 0, annualRatePct: 6, termMonths: 120, rateType: 'effective' });
+  assert.ok(Math.abs(eff.monthlyPayment - 11102.05) < 0.1);
+  const flat = TE.calcLoan({ principal: 600000, downPayment: 100000, annualRatePct: 3, termMonths: 60, rateType: 'flat' });
+  assert.equal(flat.loanAmount, 500000);
+  assert.equal(flat.totalInterest, 75000);
+  assert.ok(Math.abs(flat.monthlyPayment - 575000 / 60) < 0.01);
+
+  const vatEx = TE.calcVatWht({ amount: 10000, mode: 'excludeVat', vatRate: 7, whtRate: 3 });
+  assert.ok(Math.abs(vatEx.vatAmount - 700) < 1e-9);
+  assert.ok(Math.abs(vatEx.grossAmount - 10700) < 1e-9);
+  assert.ok(Math.abs(vatEx.whtAmount - 300) < 1e-9);
+  assert.ok(Math.abs(vatEx.netPayable - 10400) < 1e-9);
+  const vatIn = TE.calcVatWht({ amount: 10700, mode: 'includeVat', vatRate: 7, whtRate: 3 });
+  assert.ok(Math.abs(vatIn.baseAmount - 10000) < 0.01);
+
+  const dca = TE.calcDCA({ initialAmount: 100000, monthlyContribution: 5000, annualReturnPct: 6, years: 10 });
+  assert.equal(dca.totalContributed, 700000);
+  assert.ok(dca.futureValue > 1000000);
+
+  const bill = TE.calcSplitBill({ subtotal: 1000, serviceChargePct: 10, vatPct: 7, tipAmount: 23, people: 4 });
+  assert.ok(Math.abs(bill.grandTotal - 1200) < 0.01);
+  assert.ok(Math.abs(bill.perPerson - 300) < 0.01);
+
+  const tax = TE.calcThaiTax({ annualIncome: 600000, expenseMode: 'standard50', personalAllowance: 60000, socialSecurity: 9000, extraDeductions: 31000 });
+  // Net = 600k - 100k - 100k = 400k -> 0..150k (0) + 150k..300k (7,500) + 300k..400k (10,000) = 17,500
+  assert.equal(tax.netIncome, 400000);
+  assert.equal(tax.taxPayable, 17500);
+});
+
+test('ToolsEngine Everyday: Unit Converter (Thai area), Electric Bill, Fuel/EV, Percent, Date Diff', () => {
+  const area = TE.convertUnit({ category: 'area', value: 1, fromUnit: 'rai', toUnit: 'sqm' });
+  assert.equal(area.result, 1600);
+  assert.equal(area.thaiArea.rai, 1);
+  const area2 = TE.convertUnit({ category: 'area', value: 2100, fromUnit: 'sqm', toUnit: 'sqWa' });
+  assert.equal(area2.result, 525);
+  assert.equal(area2.thaiArea.rai, 1);
+  assert.equal(area2.thaiArea.ngan, 1);
+  assert.equal(area2.thaiArea.sqWa, 25);
+
+  const temp = TE.convertUnit({ category: 'temperature', value: 100, fromUnit: 'c', toUnit: 'f' });
+  assert.equal(temp.result, 212);
+
+  const elec = TE.calcElectricBill({ watts: 1000, quantity: 1, hoursPerDay: 5, daysPerMonth: 30, ratePerKwh: 4 });
+  assert.equal(elec.kwhPerMonth, 150);
+  assert.equal(elec.costPerMonth, 600);
+
+  const ev = TE.calcFuelEV({ mode: 'ev', distanceKm: 100, roundTrip: true, evEfficiency: 15, evUnit: 'kwhPer100km', electricityPrice: 4, passengers: 2 });
+  assert.equal(ev.totalDistanceKm, 200);
+  assert.equal(ev.energyUsed, 30);
+  assert.equal(ev.totalCost, 120);
+  assert.equal(ev.costPerPerson, 60);
+
+  const disc = TE.calcPercent({ mode: 'discount', price: 1000, discount1: 20, discount2: 10 });
+  assert.ok(Math.abs(disc.finalPrice - 720) < 1e-9);
+  assert.ok(Math.abs(disc.effectiveDiscountPct - 28) < 1e-9);
+
+  const dd = TE.calcDateDiff({ startDateStr: '2026-12-01', endDateStr: '2026-12-08', includeEndDate: false });
+  assert.equal(dd.totalDays, 7);
+  assert.equal(dd.workingDays, 5);
+  assert.equal(dd.weekendDays, 2);
+});
+
+test('ToolsEngine Study & EE: GPA/GPAX, Resistor Color Code, Ohm Law, Divider, Equations', () => {
+  const gpa = TE.calcGPA({
+    courses: [{ credits: 3, grade: 'A' }, { credits: 3, grade: 'B' }],
+    prevGpax: 3.0,
+    prevCredits: 6,
+    targetGpax: 3.5,
+    nextCredits: 6
+  });
+  assert.equal(gpa.termGpa, 3.5);
+  assert.equal(gpa.newGpax, 3.25);
+  assert.equal(gpa.requiredGpa, 4.0);
+
+  const r4 = TE.calcResistor({ bands: 4, band1: 'brown', band2: 'black', multiplier: 'red', tolerance: 'gold' });
+  assert.equal(r4.ohms, 1000);
+  assert.equal(r4.formatted, '1 kΩ');
+  assert.equal(r4.tolerancePct, 5);
+  const r5 = TE.calcResistor({ bands: 5, band1: 'red', band2: 'red', band3: 'black', multiplier: 'brown', tolerance: 'brown' });
+  assert.equal(r5.ohms, 2200);
+
+  const ohm = TE.calcOhmLaw({ solveFor: 'v', i: 2, r: 10 });
+  assert.equal(ohm.v, 20);
+  assert.equal(ohm.p, 40);
+
+  const div = TE.calcVoltageDivider({ vin: 12, r1: 1000, r2: 2000 });
+  assert.equal(div.vout, 8);
+
+  const q = TE.calcEquation({ mode: 'quadratic', a: 1, b: -5, c: 6 });
+  assert.equal(q.rootType, 'twoReal');
+  assert.equal(q.x1, 3);
+  assert.equal(q.x2, 2);
+
+  const l2 = TE.calcEquation({ mode: 'linear2', m2: { a1: 2, b1: 1, c1: 5, a2: 1, b2: -1, c2: 1 } });
+  assert.equal(l2.status, 'unique');
+  assert.ok(Math.abs(l2.x - 2) < 1e-9);
+  assert.ok(Math.abs(l2.y - 1) < 1e-9);
+
+  const l3 = TE.calcEquation({ mode: 'linear3', m3: [[1, 1, 1, 6], [2, -1, 1, 3], [1, 2, -1, 2]] });
+  assert.equal(l3.status, 'unique');
+  assert.ok(Math.abs(l3.x - 1) < 1e-9);
+  assert.ok(Math.abs(l3.y - 2) < 1e-9);
+  assert.ok(Math.abs(l3.z - 3) < 1e-9);
+});
+
 // Shared DOM mock helper
 function createMockEl(id, dataset = {}) {
   const listeners = {};
@@ -238,7 +403,7 @@ test('Preferences switch Dark/Light/Latte themes and TH/EN languages with persis
   const { AppPrefs, docEl, i18nSample, btnLang, btnLatte, storage, events } = bootPrefs();
   assert.equal(AppPrefs.getTheme(), 'dark');
   assert.equal(AppPrefs.getLang(), 'th');
-  assert.equal(i18nSample.textContent, 'แคลอรี่');
+  assert.equal(i18nSample.textContent, 'สุขภาพ');
 
   assert.equal(AppPrefs.setTheme('invalid'), false);
   btnLatte.dispatch('click');
@@ -257,13 +422,14 @@ test('Preferences switch Dark/Light/Latte themes and TH/EN languages with persis
   assert.deepEqual(saved, { theme: 'latte', lang: 'en' });
 });
 
-test('All data-i18n keys in index.html, app.js, and health-studio.js exist in both TH and EN', () => {
+test('All data-i18n keys in index.html, app.js, health-studio.js, and tools-studio.js exist in both TH and EN', () => {
   const { AppPrefs } = bootPrefs();
   const keys = new Set();
   for (const m of files.html.matchAll(/data-i18n(?:-(?:title|aria))?="([^"]+)"/g)) keys.add(m[1]);
   for (const m of files.app.matchAll(/\bt\(\s*'([^']+)'/g)) keys.add(m[1]);
   for (const m of files.healthStudio.matchAll(/\bt\(\s*'([^']+)'/g)) keys.add(m[1]);
-  assert.ok(keys.size >= 200, `Expected at least 200 i18n keys, found ${keys.size}`);
+  for (const m of files.toolsStudio.matchAll(/\bt\(\s*'([^']+)'/g)) keys.add(m[1]);
+  assert.ok(keys.size >= 350, `Expected at least 350 i18n keys, found ${keys.size}`);
 
   for (const lang of ['th', 'en']) {
     AppPrefs.setLang(lang);
@@ -294,12 +460,24 @@ function bootStudioAndNav() {
   const drawerCalc = createMockEl('d-calc', { page: 'calculator' });
   const drawerGraph = createMockEl('d-graph', { page: 'graph' });
   const drawerHealth = createMockEl('d-health', { page: 'health' });
+  const drawerPreg = createMockEl('d-preg', { page: 'pregnancy' });
+  const drawerFinance = createMockEl('d-fin', { page: 'finance' });
+  const drawerEveryday = createMockEl('d-ev', { page: 'everyday' });
+  const drawerStudy = createMockEl('d-study', { page: 'study' });
   const navCalc = createMockEl('n-calc', { navPage: 'calculator' });
   const navGraph = createMockEl('n-graph', { navPage: 'graph' });
   const navHealth = createMockEl('n-health', { navPage: 'health' });
+  const navPreg = createMockEl('n-preg', { navPage: 'pregnancy' });
+  const navFinance = createMockEl('n-fin', { navPage: 'finance' });
+  const navEveryday = createMockEl('n-ev', { navPage: 'everyday' });
+  const navStudy = createMockEl('n-study', { navPage: 'study' });
   const pageCalc = createMockEl('page-calculator');
   const pageGraph = createMockEl('page-graph');
   const pageHealth = createMockEl('page-health');
+  const pagePreg = createMockEl('page-pregnancy');
+  const pageFinance = createMockEl('page-finance');
+  const pageEveryday = createMockEl('page-everyday');
+  const pageStudy = createMockEl('page-study');
 
   const createdInstances = [];
   let currentTheme = 'dark';
@@ -350,7 +528,11 @@ function bootStudioAndNav() {
     'btn-close-nav': btnCloseNav,
     'page-calculator': pageCalc,
     'page-graph': pageGraph,
-    'page-health': pageHealth
+    'page-health': pageHealth,
+    'page-pregnancy': pagePreg,
+    'page-finance': pageFinance,
+    'page-everyday': pageEveryday,
+    'page-study': pageStudy
   };
 
   const doc = {
@@ -376,8 +558,8 @@ function bootStudioAndNav() {
     },
     querySelectorAll: (sel) => {
       if (sel === '[data-graph-mode]') return [mode2d, mode3d, modeGeo, modeSci];
-      if (sel === '#nav-drawer [data-page]') return [drawerCalc, drawerGraph, drawerHealth];
-      if (sel === '[data-nav-page]') return [navCalc, navGraph, navHealth];
+      if (sel === '#nav-drawer [data-page]') return [drawerCalc, drawerGraph, drawerHealth, drawerPreg, drawerFinance, drawerEveryday, drawerStudy];
+      if (sel === '[data-nav-page]') return [navCalc, navGraph, navHealth, navPreg, navFinance, navEveryday, navStudy];
       return [];
     }
   };
@@ -401,7 +583,7 @@ function bootStudioAndNav() {
     DesmosStudio: win.DesmosStudio,
     createdInstances,
     headScripts,
-    els: { pageCalc, pageGraph, pageHealth, navGraph, navHealth, mode3d, btnReset },
+    els: { pageCalc, pageGraph, pageHealth, pagePreg, pageFinance, pageEveryday, pageStudy, navGraph, navHealth, navPreg, navFinance, navEveryday, navStudy, mode3d, btnReset },
     emitTheme(t) {
       currentTheme = t;
       win.dispatchEvent(new win.CustomEvent('app:themechange', { detail: { theme: t } }));
@@ -413,7 +595,7 @@ function bootStudioAndNav() {
   };
 }
 
-test('3-page navigation switches Calculator, Desmos Graph (4 modes), and Health cleanly', () => {
+test('7-page navigation switches all categories including dedicated Pregnancy tab', () => {
   const { AppNav, DesmosStudio, createdInstances, headScripts, els, emitTheme, emitLang } = bootStudioAndNav();
   assert.equal(AppNav.getActivePage(), 'calculator');
   assert.equal(headScripts.length, 0);
@@ -421,14 +603,30 @@ test('3-page navigation switches Calculator, Desmos Graph (4 modes), and Health 
   els.navHealth.dispatch('click');
   assert.equal(AppNav.getActivePage(), 'health');
   assert.equal(els.pageHealth.hidden, false);
-  assert.equal(els.pageCalc.hidden, true);
-  assert.equal(els.pageGraph.hidden, true);
+  assert.equal(els.pagePreg.hidden, true);
   assert.equal(headScripts.length, 0);
+
+  els.navPreg.dispatch('click');
+  assert.equal(AppNav.getActivePage(), 'pregnancy');
+  assert.equal(els.pagePreg.hidden, false);
+  assert.equal(els.pageHealth.hidden, true);
+
+  els.navFinance.dispatch('click');
+  assert.equal(AppNav.getActivePage(), 'finance');
+  assert.equal(els.pageFinance.hidden, false);
+
+  els.navEveryday.dispatch('click');
+  assert.equal(AppNav.getActivePage(), 'everyday');
+  assert.equal(els.pageEveryday.hidden, false);
+
+  els.navStudy.dispatch('click');
+  assert.equal(AppNav.getActivePage(), 'study');
+  assert.equal(els.pageStudy.hidden, false);
 
   els.navGraph.dispatch('click');
   assert.equal(AppNav.getActivePage(), 'graph');
   assert.equal(els.pageGraph.hidden, false);
-  assert.equal(els.pageHealth.hidden, true);
+  assert.equal(els.pageStudy.hidden, true);
   assert.equal(headScripts.length, 1);
   assert.equal(createdInstances[0].ctor, 'GraphingCalculator');
   assert.equal(createdInstances[0].opts.invertedColors, true);
@@ -447,11 +645,20 @@ test('3-page navigation switches Calculator, Desmos Graph (4 modes), and Health 
   assert.equal(createdInstances[1].blanked, true);
 });
 
-test('Unified 3-tool navbar markup, zero login iframe, and zero forbidden brand strings', () => {
+test('Unified 7-tab navbar markup, dedicated Pregnancy nav, zero login iframe, and zero forbidden brand strings', () => {
   assert.match(files.html, /id="app-navbar"/);
   assert.match(files.html, /id="desmos-mount"/);
   assert.match(files.html, /id="page-health"/);
-  assert.match(files.html, /data-nav-page="health"/);
+  assert.match(files.html, /id="page-pregnancy"/);
+  assert.match(files.html, /id="page-finance"/);
+  assert.match(files.html, /id="page-everyday"/);
+  assert.match(files.html, /id="page-study"/);
+  assert.match(files.html, /data-nav-page="pregnancy"/);
+  assert.match(files.html, /data-nav-page="finance"/);
+  assert.match(files.html, /data-nav-page="everyday"/);
+  assert.match(files.html, /data-nav-page="study"/);
+  assert.match(files.html, /data-preg-tool="pregnancy"/);
+  assert.match(files.html, /data-tools-id="age"/);
   assert.equal(/<iframe/i.test(files.html), false);
   assert.match(files.app, /window\.AppNav\.getActivePage\(\)\s*!==\s*'calculator'/);
 
