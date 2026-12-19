@@ -659,6 +659,9 @@ test('Unified 7-tab navbar markup, dedicated Pregnancy nav, zero login iframe, a
   assert.match(files.html, /data-nav-page="study"/);
   assert.match(files.html, /data-preg-tool="pregnancy"/);
   assert.match(files.html, /data-tools-id="age"/);
+  assert.match(files.html, /href="styles\.css\?v=/);
+  assert.match(files.html, /src="navigation\.js\?v=/);
+  assert.match(files.html, /src="tools-studio\.js\?v=/);
   assert.equal(/<iframe/i.test(files.html), false);
   assert.match(files.app, /window\.AppNav\.getActivePage\(\)\s*!==\s*'calculator'/);
 
